@@ -304,8 +304,9 @@ int wmain(int argc, WCHAR **argv)
     DWORD length = GetModuleFileNameW(NULL, path, IME_PATH_MAX);
     if (!length || length >= IME_PATH_MAX) goto done;
     WCHAR *slash = wcsrchr(path, L'\\');
-    if (!slash || (size_t)(slash - path) + 22 >= IME_PATH_MAX) goto done;
-    wcscpy(slash + 1, L"docs-ime-bridge.dll");
+    if (!slash || (size_t)(slash - path) + 1 + ARRAYSIZE(IME_BRIDGE_DLL) >
+        IME_PATH_MAX) goto done;
+    wcscpy(slash + 1, IME_BRIDGE_DLL);
     library = LoadLibraryW(path);
     if (!library) goto done;
     FARPROC call_address = GetProcAddress(library, "DocsImeCallWndProc");
@@ -318,7 +319,7 @@ int wmain(int argc, WCHAR **argv)
     WNDCLASSW cls = {0};
     cls.lpfnWndProc = control_proc;
     cls.hInstance = GetModuleHandleW(NULL);
-    cls.lpszClassName = L"WeComDocsImeGuardControl-v1";
+    cls.lpszClassName = L"WeComDocsImeGuardControl-v3";
     if (!RegisterClassW(&cls)) goto done;
     controller = CreateWindowExW(0, cls.lpszClassName, L"", 0, 0, 0, 0, 0,
                                 HWND_MESSAGE, NULL, cls.hInstance, NULL);

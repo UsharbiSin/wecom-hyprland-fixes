@@ -1,7 +1,7 @@
 {
   "id": "docs-ime",
-  "title": "共享文档中文输入",
-  "description": "限定 Wine 11.18/11.19/11.20/11.21/11.22 已核验构建的跨进程 XIM 提交桥",
+  "title": "共享文档与工作台中文输入",
+  "description": "为共享文档和工作台网页转交 XIM 中文输入，支持已核验的 Wine 11.18–11.22 构建",
   "dependencies": [
     "python3",
     "i686-w64-mingw32-gcc",
@@ -9,7 +9,7 @@
   ],
   "artifacts": [
     "docs-ime-guard.exe",
-    "docs-ime-bridge.dll",
+    "docs-ime-bridge-v3.dll",
     "start.py",
     "module.json"
   ],

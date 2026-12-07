@@ -55,22 +55,23 @@ typedef ULONG_PTR (WINAPI *NtCallTwoParam)(ULONG_PTR, ULONG_PTR, ULONG);
 #define IMN_WINE_SET_COMP_STRING 0x0010
 #define STATUS_BUFFER_TOO_SMALL_VALUE ((LONG)0xc0000023)
 
-#define IME_MAPPING L"Local\\WeComDocsImeConfig-v2"
+#define IME_BRIDGE_DLL L"docs-ime-bridge-v3.dll"
+#define IME_MAPPING L"Local\\WeComDocsImeConfig-v3"
 /* Keep the singleton mutex stable across protocol upgrades. The old guard
- * must stop before a v2 guard can own this Wine prefix.
+ * must stop before a v3 guard can own this Wine prefix.
  */
 #define IME_MUTEX L"Local\\WeComDocsImeGuard-v1"
-#define IME_STOP L"Local\\WeComDocsImeStop-v2"
-#define IME_DONE L"Local\\WeComDocsImeDone-v2"
-#define IME_CLEAN L"Local\\WeComDocsImeClean-v2"
-#define IME_PROPERTY L"WeComDocsImeReceiver-v2"
-#define IME_SOURCE_PROPERTY L"WeComDocsImeSource-v2"
-#define IME_CLASS L"WeComDocsImeIpc-v2"
-#define IME_PRIME L"WeComDocsImePrime-v2"
-#define IME_ACK L"WeComDocsImeAck-v2"
-#define IME_READY L"WeComDocsImeReady-v2"
-#define IME_SHUTDOWN L"WeComDocsImeShutdown-v2"
-#define IME_POSITION L"WeComDocsImePosition-v2"
+#define IME_STOP L"Local\\WeComDocsImeStop-v3"
+#define IME_DONE L"Local\\WeComDocsImeDone-v3"
+#define IME_CLEAN L"Local\\WeComDocsImeClean-v3"
+#define IME_PROPERTY L"WeComDocsImeReceiver-v3"
+#define IME_SOURCE_PROPERTY L"WeComDocsImeSource-v3"
+#define IME_CLASS L"WeComDocsImeIpc-v3"
+#define IME_PRIME L"WeComDocsImePrime-v3"
+#define IME_ACK L"WeComDocsImeAck-v3"
+#define IME_READY L"WeComDocsImeReady-v3"
+#define IME_SHUTDOWN L"WeComDocsImeShutdown-v3"
+#define IME_POSITION L"WeComDocsImePosition-v3"
 #define IME_CONFIG_MAGIC 0x57494346u
 #define IME_PATH_MAX 1024
 
@@ -121,29 +122,5 @@ static inline BOOL ime_source_window(const struct bridge_config *cfg,
          ime_expected_path(cfg, pid, L"WXWork.exe", FALSE));
 }
 
-static inline BOOL ime_document_window(const struct bridge_config *cfg,
-                                      HWND focus, HWND root)
-{
-    DWORD pid = 0;
-    GetWindowThreadProcessId(focus, &pid);
-    if (!ime_is_class(focus, L"Chrome_WidgetWin_0") ||
-        !ime_expected_path(cfg, pid, L"compatible_web\\WXWorkWeb.exe", TRUE) ||
-        GetAncestor(focus, GA_ROOT) != root || !ime_source_window(cfg, root))
-        return FALSE;
-    BOOL cef = FALSE, mail = FALSE;
-    HWND parent = GetParent(focus);
-    for (unsigned depth = 0; parent && parent != root && depth < 64; ++depth) {
-        DWORD owner = 0;
-        GetWindowThreadProcessId(parent, &owner);
-        if (owner == pid && ime_is_class(parent, L"CefBrowserWindow"))
-            cef = TRUE;
-        WCHAR name[128] = L"";
-        GetClassNameW(parent, name, 128);
-        if (cef && name[0] == L'Q' && name[1] == L't' &&
-            ime_expected_path(cfg, owner, L"wemail\\WeMail.exe", TRUE))
-            mail = TRUE;
-        parent = GetParent(parent);
-    }
-    return parent == root && cef && mail;
-}
+#include "web-window.h"
 #endif

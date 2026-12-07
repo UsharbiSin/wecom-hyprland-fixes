@@ -34,7 +34,7 @@
 | `display` | 装饰黑框、菜单输入、96 DPI 会议控件 | [窗口与 DPI][display] |
 | `desktop` | 用 Thunar 打开文件夹、办公文件和链接转接 | [桌面集成][desktop] |
 | `docs` | 共享文档白屏、文档宿主 DPI 不一致 | [文档修复][documents] |
-| `docs-ime` | 文档中文未上屏、候选停留在旧聊天位置 | [文档中文输入][docs-ime] |
+| `docs-ime` | 工作台审批备注、共享文档中文输入及文档候选定位 | [中文输入][docs-ime] |
 | `xim-reconnect` | Fcitx 重启后聊天中文输入失效 | [输入法重连][xim-reconnect] |
 | `meeting` | 内置会议入口缺失及并发运行库加载 | [会议依赖][meeting] |
 | `camera` | Wine 11.17 摄像头格式枚举崩溃 | [摄像头修复][camera] |
@@ -116,8 +116,9 @@ flowchart LR
 保留上述旧配置；源码与完整组件检查及现场验收范围见
 [Wine 11.21 记录](docs/features/docs-ime-wine21.md)。
 
-Arch Wine `11.22-1` 已补充源码、包、构建与离线核验，
-实际界面验收待部署后完成；见 [Wine 11.22 记录](docs/features/docs-ime-wine22.md)。
+Arch Wine `11.22-1` 的源码、包与构建核验见
+[Wine 11.22 记录](docs/features/docs-ime-wine22.md)。
+2026-12-07 已在该运行环境的企业微信工作台审批备注中验证 Rime 中文输入。
 
 Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 屏幕共享不能自动排除会议自己的窗口，多显示器和不同缩放需单独测试。
