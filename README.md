@@ -17,10 +17,10 @@
 | 项目 | 验证范围 |
 | --- | --- |
 | 系统 | Arch Linux |
-| 桌面 | Hyprland 0.56.2、XWayland |
+| 桌面 | Hyprland 0.56.2；GTK 文件选择器另验 0.57，均为 XWayland |
 | 企业微信 | Windows 版 5.0.11.6018 |
 | 内置会议 | 3.26.511.637 |
-| Wine | clipboard / docs-ime 11.18–11.21；camera 11.17 |
+| Wine | clipboard 11.18–11.22；docs-ime 11.18–11.22；camera 11.17 |
 | 前缀 | 已安装企业微信的独立 Wine 前缀 |
 
 脚本不包含企业微信安装器，需要已有可运行的企业微信安装。
@@ -34,16 +34,19 @@
 | `display` | 装饰黑框、菜单输入、96 DPI 会议控件 | [窗口与 DPI][display] |
 | `desktop` | 用 Thunar 打开文件夹、办公文件和链接转接 | [桌面集成][desktop] |
 | `docs` | 共享文档白屏、文档宿主 DPI 不一致 | [文档修复][documents] |
-| `docs-ime` | 文档中文未上屏、候选停留在旧聊天位置 | [文档中文输入][docs-ime] |
-| `xim-reconnect` | Fcitx 重启后聊天中文输入失效 | [输入法重连][xim-reconnect] |
+| `docs-ime` | 工作台审批备注、共享文档中文输入及文档候选定位 | [中文输入][docs-ime] |
+| `xim-reconnect` | Fcitx 重启后工作台、聊天只出字母，无中文候选 | [输入法重连][xim-reconnect] |
 | `meeting` | 内置会议入口缺失及并发运行库加载 | [会议依赖][meeting] |
 | `camera` | Wine 11.17 摄像头格式枚举崩溃 | [摄像头修复][camera] |
 | `screencast` | 内置会议读取不到完整 Wayland 桌面 | [屏幕共享][screencast] |
 | `clipboard` | 双向图片粘贴、避免干扰 WPS 富格式 | [图片剪贴板][clipboard] |
 | `copyq` | 企业微信新图片历史缺少缩略图 | [CopyQ 历史预览][copyq] |
+| `native-file-picker` | 聊天与审批附件改用 GTK 文件选择窗口 | [GTK 文件选择][picker] |
 
 没有默认安装全部功能的命令。请按问题选择模块，
 特别是 `camera` 仅适用于已核验的 Wine 11.17 组件。
+`native-file-picker` 使用已有受管启动器的独立安装流程，
+仅支持已验证的 Wine 11.22 运行环境，尚未接入 `wecom-fix install`。
 
 ## 开始使用
 
@@ -113,6 +116,10 @@ flowchart LR
 保留上述旧配置；源码与完整组件检查及现场验收范围见
 [Wine 11.21 记录](docs/features/docs-ime-wine21.md)。
 
+Arch Wine `11.22-1` 的源码、包与构建核验见
+[Wine 11.22 记录](docs/features/docs-ime-wine22.md)。
+2026-12-07 已在该运行环境的企业微信工作台审批备注中验证 Rime 中文输入。
+
 Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 屏幕共享不能自动排除会议自己的窗口，多显示器和不同缩放需单独测试。
 使用旧全局图片转换服务的用户，请先阅读[剪贴板迁移说明][legacy]。
@@ -131,3 +138,4 @@ Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 [rollback]: docs/usage/rollback.md
 
 [xim-reconnect]: modules/xim-reconnect/README.md
+[picker]: modules/native-file-picker/README.md

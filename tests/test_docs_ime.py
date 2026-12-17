@@ -18,6 +18,17 @@ MODULE = ROOT / "modules/docs-ime"
 
 
 class DocumentImePolicyTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("gcc"), "需要 gcc 编译窗口路由测试")
+    def test_workbench_and_document_window_chains(self):
+        with tempfile.TemporaryDirectory(prefix="wecom-ime-window-") as raw:
+            executable = Path(raw) / "web-window"
+            subprocess.run([
+                "gcc", "-std=c11", "-Wall", "-Wextra", "-Werror",
+                str(ROOT / "tests/docs-ime-web-window.c"),
+                "-o", str(executable),
+            ], check=True, timeout=30)
+            subprocess.run([str(executable)], check=True, timeout=10)
+
     @unittest.skipUnless(shutil.which("gcc"), "需要 gcc 编译候选框策略测试")
     def test_candidate_coordinates_and_stale_replies(self):
         with tempfile.TemporaryDirectory(prefix="wecom-ime-candidate-") as raw:
@@ -77,7 +88,7 @@ class DocumentImePolicyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="wecom-ime-build-") as raw:
             folder = Path(raw)
             targets = [
-                ("bridge.c", "docs-ime-bridge.dll",
+                ("bridge.c", "docs-ime-bridge-v3.dll",
                  ["-shared", "-Wl,--kill-at", "-limm32", "-luser32"]),
                 ("guard.c", "docs-ime-guard.exe", ["-municode", "-luser32"]),
             ]

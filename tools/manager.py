@@ -233,6 +233,22 @@ def check_targets(module, context, artifacts=None):
                     digest(Path(artifacts) / item["source"]) != expected):
                 raise ValueError(f"原件与补丁版本不匹配：{target.name}；请重新构建。")
         targets[str(target)] = sha
+    if module.get("id") == "xim-reconnect":
+        # The launcher installer and the manager use the same source,
+        # patch and binary checks. Never import code from build artifacts.
+        if artifacts is None:
+            raise ValueError("缺少 XIM 补丁构建来源记录。")
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "xim_compatibility",
+            ROOT / "modules/xim-reconnect/compatibility.py",
+        )
+        compat = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compat)
+        record = compat.verify_artifact(Path(artifacts) / compat.LIBRARY)
+        if (record["targets"] != targets or not profiles or
+                record["profile"] not in profiles):
+            raise ValueError("XIM 补丁构建与当前系统不匹配。")
     return targets
 
 
