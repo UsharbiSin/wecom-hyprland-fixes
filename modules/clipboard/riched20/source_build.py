@@ -23,7 +23,7 @@ PATCHES = {
     "editor-callback.patch":
         "70313d94560e44d706bb1bcd3278c70e6ebb3e6e19ca532e43be92c4ef71202a",
     "server-guard.patch":
-        "f3dc972fbdfea7217f222abf8086e91497846309bc5f18f3f2b9cfb8d43e6e95",
+        "2bdd50d42d536ab6e4415d5d214d21ce40df670eae0f5859000f6927c11148b7",
 }
 PRODUCTS = {
     "riched20.dll":
