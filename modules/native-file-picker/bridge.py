@@ -148,6 +148,77 @@ def guard_command(args):
     return command, environment
 
 
+def active_main(prefix):
+    """Only the foreground WeCom main window in this exact Wine prefix."""
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return None
+    raw = subprocess.check_output(
+        ["/usr/bin/hyprctl", "-j", "activewindow"], timeout=.4,
+        stderr=subprocess.DEVNULL)
+    window = json.loads(raw)
+    if (not isinstance(window, dict) or not window.get("mapped")
+            or window.get("hidden") or not window.get("xwayland")
+            or window.get("class") != "wxwork.exe"
+            or window.get("title") != "企业微信"):
+        return None
+    pid = window.get("pid")
+    if type(pid) is not int or pid <= 1:
+        return None
+    proc = Path("/proc") / str(pid)
+    if proc.stat().st_uid != os.getuid():
+        return None
+    program = (proc / "cmdline").read_bytes().split(b"\0", 1)[0]
+    if program.lower() != b"c:\\program files (x86)\\wxwork\\wxwork.exe":
+        return None
+    env = (proc / "environ").read_bytes().split(b"\0")
+    if b"WINEPREFIX=" + os.fsencode(prefix) not in env:
+        return None
+    return pid
+
+
+def focus_main(x, X, pid):
+    """Repair PointerRoot after GTK loss, never replace an X client."""
+    root = x.screen().root
+
+    def xid(window, name):
+        prop = window.get_full_property(x.intern_atom(name), X.AnyPropertyType)
+        if prop and prop.format == 32 and len(prop.value) == 1:
+            return int(prop.value[0])
+
+    target = xid(root, "_NET_ACTIVE_WINDOW")
+    if not target or x.get_input_focus().focus != X.PointerRoot:
+        return
+    w = x.create_resource_object("window", target)
+    title = w.get_full_property(x.intern_atom("_NET_WM_NAME"),
+                                X.AnyPropertyType)
+    if (xid(w, "_NET_WM_PID") == pid
+            and w.get_wm_class() == ("wxwork.exe", "wxwork.exe")
+            and title and title.value == "企业微信".encode()
+            and w.get_attributes().map_state == X.IsViewable
+            and xid(root, "_NET_ACTIVE_WINDOW") == target
+            and x.get_input_focus().focus == X.PointerRoot):
+        w.set_input_focus(X.RevertToPointerRoot, X.CurrentTime)
+        x.sync()
+
+
+def recover_input(prefix):
+    try:
+        pid = active_main(prefix)
+        if pid:
+            from Xlib import X, display, error
+            try:
+                x = display.Display()
+                try:
+                    focus_main(x, X, pid)
+                finally:
+                    x.close()
+            except (error.XError, error.DisplayError,
+                    error.ConnectionClosedError):
+                pass
+    except (ImportError, OSError, ValueError, subprocess.SubprocessError):
+        pass
+
+
 class Bridge:
     def __init__(self, args, command, environment):
         import gi
@@ -158,6 +229,7 @@ class Bridge:
         self.args = args
         self.dialog = None
         self.request = None
+        self.generation = 0
         self.last_folder = None
         self.filters = []
         self.buffer = b""
@@ -222,7 +294,12 @@ class Bridge:
                     self.open_dialog(event)
                 elif self.request and event.get("hwnd") == self.request["hwnd"]:
                     if event.get("event") in ("closed", "fallback"):
+                        closed = (event["event"] == "closed"
+                                  and self.dialog is None)
                         self.destroy_dialog()
+                        if closed and not self.args.test_exe:
+                            self.GLib.timeout_add(180, self.after_close,
+                                                  self.generation)
                 # Logs contain event kinds, never selected filenames.
                 print("file-picker: " + str(event.get("event", "unknown")),
                       flush=True)
@@ -233,7 +310,14 @@ class Bridge:
                 self.destroy_dialog()
         return True
 
+    def after_close(self, generation):
+        if (not self.shutting_down and self.request is None and
+                generation == self.generation):
+            recover_input(self.args.prefix)
+        return False
+
     def open_dialog(self, event):
+        self.generation += 1
         if self.dialog:
             self.send("fallback")
             self.destroy_dialog()
