@@ -12,7 +12,8 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / "modules/docs-ime"
 PROFILES = ("wine-11.18-1", "wine-11.19-1",
-            "wine-11.20-1", "wine-11.21-1", "wine-11.22-1")
+            "wine-11.20-1", "wine-11.21-1", "wine-11.22-1",
+            "wine-11.23-1")
 sys.path.insert(0, str(ROOT / "tools"))
 import manager
 
@@ -151,9 +152,12 @@ class DocumentImeProfileTests(unittest.TestCase):
         self.assertEqual(execute.call_args.args[1][-1], "--stop")
 
     def test_legacy_profile_values_remain_unchanged(self):
-        # Snapshots of reviewed profiles through 11.21 (da482e8), not
+        # Snapshots of reviewed profiles through 11.22 (v0.5.0), not
         # current values: keeping an old key with new hashes is not support.
         expected = {
+            "wine-11.22-1":
+                ("ec31d715898b26ea8deed9d814af5c1a"
+                 "b2774e8e22b81bd34d2ddf585fcfb79e"),
             "wine-11.21-1":
                 ("2249e295201815dc896ad9e1c04835c4"
                  "2593926219169bbde32d522f7325273f"),
@@ -178,6 +182,20 @@ class DocumentImeProfileTests(unittest.TestCase):
                 actual = hashlib.sha256(
                     json.dumps(pairs, sort_keys=True).encode()).hexdigest()
                 self.assertEqual(actual, digest)
+
+    def test_23_profile_matches_package_and_prefix(self):
+        guards = json.loads((MODULE / "module.json").read_text())["guards"]
+        evidence = json.loads(
+            (MODULE / "binary-evidence-wine23.json").read_text())
+        actual = {g["target"]: g["sha256_by_profile"][evidence["profile"]]
+                  for g in guards if "sha256_by_profile" in g}
+        expected = {item["target"]: item["sha256"]
+                    for item in evidence["components"]}
+        self.assertEqual(len(expected), 5)
+        for name in ("imm32.dll", "win32u.dll"):
+            expected["{prefix}/drive_c/windows/syswow64/" + name] = (
+                expected["/usr/lib/wine/i386-windows/" + name])
+        self.assertEqual(expected, actual)
 
     def test_production_manifest_keeps_seven_complete_wine_components(self):
         manifest = json.loads((MODULE / "module.json").read_text())

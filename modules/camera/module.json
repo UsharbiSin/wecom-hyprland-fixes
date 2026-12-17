@@ -1,29 +1,52 @@
 {
   "id": "camera",
   "title": "摄像头格式枚举崩溃",
-  "description": "仅适用于已核验的 Wine 11.17 Unix 后端",
+  "description": "按当前 Wine 重建 V4L2 后端，保留源码与内部 ABI 校验",
   "dependencies": [
     "python3",
     "gcc",
     "sha256sum",
-    "bwrap"
+    "bwrap",
+    "pacman"
   ],
   "artifacts": [
-    "qcap.so"
+    "qcap.so",
+    "build-profile.json"
   ],
   "bindings": [
     {
       "source": "qcap.so",
       "target": "/usr/lib/wine/x86_64-unix/qcap.so",
-      "sha256":
-        "9bc8291670e430ccefcb2688dd4477950555b1c4ae1dcc2cd3a8ba202fce1d41"
+      "sha256_by_profile": {
+        "wine-11.17":
+          "9bc8291670e430ccefcb2688dd4477950555b1c4ae1dcc2cd3a8ba202fce1d41",
+        "wine-11.20":
+          "3e519a147088acaf2d10c741bd9f4295f6bed9efe3f0c52344ddb3dafa3757d8",
+        "wine-11.21":
+          "69fd554c68559e9d713c8381508f4ddada32bee5556f818655ab3354cbbe0b0b",
+        "wine-11.22":
+          "078179a0cc779bc546dfd66181b93824a4bd3e7084300063eda025eba290aa4d",
+        "wine-11.23":
+          "078179a0cc779bc546dfd66181b93824a4bd3e7084300063eda025eba290aa4d"
+      }
     }
   ],
   "guards": [
     {
       "target": "/usr/lib/wine/x86_64-unix/ntdll.so",
-      "sha256":
-        "8a13d7042cef287802ea3bc60af40a7ee9def3130bb0d2be32c574693c9beb62"
+      "sha256_by_profile": {
+        "wine-11.17":
+          "8a13d7042cef287802ea3bc60af40a7ee9def3130bb0d2be32c574693c9beb62",
+        "wine-11.20":
+          "98ef0d24e92466eda08a5585f5a4af5514c02d8c0d36d241d26af81fedfda0d7",
+        "wine-11.21":
+          "406302f341a698482933f8cec6390d43329505bd6f54229c0d3fa918cde8a8ac",
+        "wine-11.22":
+          "5b0f8ed214a22afda53ffdcaad875d9dc0b52a977b1c0867a55ee8cc14731bac",
+        "wine-11.23":
+          "ed1bd57e061ed8fe524dcf40d0ac2c3818a58626622f968fe890a2abab7e0a87"
+      }
     }
-  ]
+  ],
+  "build_profile": "build-profile.json"
 }

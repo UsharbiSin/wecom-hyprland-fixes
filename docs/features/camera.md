@@ -15,29 +15,26 @@ Windows `qcap.dll` 保持原版。运行时通过 `bwrap` 私有映射后端，
 
 ## 当前适用边界
 
-已验证环境为 Wine `11.17-1`、企业微信 `5.0.11.6018`，
-内置会议 `3.26.511.637`。
-
-**2026-09-27 核验的 Arch Linux Wine `11.18-1` 不匹配此模块。**
-其系统后端哈希与白名单不同，构建脚本会拒绝使用这些基础库。
-该版本的摄像头表现尚未完成回归验证；
-不能据此判断 Wine `11.18` 是否仍有原缺陷。
+[模块清单](../../modules/camera/module.json)接受 Arch Wine 11.17、
+11.20、11.21、11.22 和 11.23 的已核验组合。构建核对本机包记录、头文件和后端，
+安装时再将 `qcap.so`、`ntdll.so` 和 `build-profile.json` 配对。
+11.22 与 11.23 的 `qcap.so` 哈希相同，`ntdll.so` 不同，不能只看其中一个文件。
+11.18、11.19 未在清单中，不能据此推断这两个版本是否有相同缺陷。
 
 内部 Wine ABI 并不保证跨版本兼容。
 不要删除哈希检查，也不要仅修改版本字符串来强行安装。
 
 ## 源码准备
 
-依赖：Python 3、GCC、Wine `11.17` 开发头文件及已核验的基础库、
-V4L2 开发环境与 `libv4l2.so.0`、bubblewrap。
-开发头文件与基础库必须属于匹配的 Wine 环境；脚本不调整系统包版本。
+需要 Python 3、GCC、pacman、匹配的 Wine 开发头文件和基础库、
+V4L2 与 `libv4l2.so.0`、Bubblewrap。脚本不调整系统包版本。
 
-从 [Wine 官方镜像][wine] 取得 `wine-11.17` 标签源码。
-构建脚本不会自动联网下载，也不会修改这份上游源码。
+不传 `--wine-source` 时，构建器从 [Wine 官方镜像][wine] 下载对应标签的
+两个源文件，在临时目录核对内容。也可准备与本机完全一致的标签源码。
 
 ```bash
-git clone --depth 1 --branch wine-11.17 \
-  https://github.com/wine-mirror/wine.git /path/to/wine-11.17
+git clone --depth 1 --branch wine-11.23 \
+  https://github.com/wine-mirror/wine.git /path/to/wine-11.23
 ```
 
 输入文件必须匹配：
@@ -61,7 +58,7 @@ e6335541ca0b28e3b13a4c7175e96cf7cbc2ee11b08a4e0fbcf10e6ee193b6b0
 ```bash
 prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build camera --prefix "$prefix" \
-  --wine-source /path/to/wine-11.17
+  --wine-source /path/to/wine-11.23
 ./wecom-fix install camera --prefix "$prefix" --dry-run
 ```
 
@@ -74,14 +71,14 @@ prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix launch --prefix "$prefix"
 ```
 
-构建和启动均受原系统组件约束。
-`qcap.so` 的支持哈希为：
+构建、安装与启动均受原系统组件约束。完整哈希表见模块清单。
+以下两个哈希仅对应最早验证的 11.17-1。该版 `qcap.so` 的原始哈希为
 
 ```text
 9bc8291670e430ccefcb2688dd4477950555b1c4ae1dcc2cd3a8ba202fce1d41
 ```
 
-`ntdll.so` 的支持哈希为：
+该版 `ntdll.so` 的原始哈希为
 
 ```text
 8a13d7042cef287802ea3bc60af40a7ee9def3130bb0d2be32c574693c9beb62
@@ -91,11 +88,25 @@ prefix="$HOME/.local/share/wecom/prefix"
 
 ```bash
 python3 modules/camera/prepare.py \
-  --source /path/to/wine-11.17 \
+  --source /path/to/wine-11.23 \
   --output /path/to/temporary-source
 ```
 
 ## 验证范围
+
+2026-12-17 在 11.23-1 上通过真实设备枚举和本地预览。32 位 DirectShow 程序
+枚举 6 种格式，逐项检查 `pUnk` 为空，成功绘制 49 帧 1280×720 画面。
+退出后设备已释放。没有保存画面或入会。
+
+如需复测，请先确认可以短暂启用本机 `/dev/video0`，且设备空闲。
+以下命令另需 Xvfb、python-xlib、MinGW、Bubblewrap 和
+[配套服务的构建依赖](wine-11.23.md)。窗口位于私有虚拟桌面，无网络。
+
+```sh
+python3 tools/wine_smoke.py --preview-camera build/camera/qcap.so
+```
+
+### 历史验证
 
 Wine `11.17` 的原后端可稳定复现 `C0000005`。
 修复后，两台摄像头的格式枚举、格式读取、能力查询与释放都通过；

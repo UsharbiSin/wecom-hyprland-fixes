@@ -2,15 +2,13 @@
 
 [返回首页](../../README.md) · [使用说明](../usage/README.md)
 
-## 当前安装限制
+## v0.6.0 的安装与迁移
 
-**请先保留已能使用的桌面转接。** 在 v0.4.0 和 v0.5.0 中，
-`./wecom-fix list` 列出 `desktop`，转接器也可以编译。
-但[模块清单](../../modules/desktop/module.json)中三个 Explorer 目标均缺少
-[管理器](../../tools/manager.py)要求的哈希限制，安装和预检会在写入前停止，
-提示“目标组件缺少哈希限制”。重新编译或改用另一个前缀无法补齐清单。
+v0.4.0 和 v0.5.0 的三个 Explorer 绑定缺少哈希限制，安装预检会停止。
+v0.6.0 使用专用桌面启动器。它核对三个前缀入口、两份系统原件和转接器的 PE 架构，
+记录文件哈希，并为当前 Wine 原件创建按位数和哈希命名的私有副本。
+系统升级后原件变化时，先重新构建并预检。旧版管理器的安装记录需要先按原方式回滚。
 
-本文保留转接设计、历史验证和手动设置说明。请勿通过删改校验来安装。
 单独设置 MIME 默认程序不依赖转接器，也无法代替 Explorer 请求转接。
 
 ## 解决的问题
@@ -40,15 +38,17 @@ flowchart LR
 `/select,` 的文件路径转为所在目录；不会执行文件，也不会自动选中文件。
 本地盘符的目录支持中文和空格。网络共享及其他 Explorer 参数回退原程序。
 
-设计上，Bubblewrap 会把转接器只读绑定到以下三个前缀入口。
+Bubblewrap 把转接器只读绑定到以下三个前缀入口。
 原始前缀文件保持原样。
 
 - `drive_c/windows/explorer.exe`
 - `drive_c/windows/system32/explorer.exe`
 - `drive_c/windows/syswow64/explorer.exe`
 
-当前管理器要求在安装前核对目标文件，不能只记录安装当时的哈希。
-以下构建和预检步骤可用于确认现状。
+非目录参数回退到本次会话的原生 Explorer 副本。
+Wine 的 `/desktop` 入口需要等子进程的桌面就绪。转接器使用有时限的等待，
+就绪后立即退出，避免最后一个客户端退出时桌面进程和转接器互相等待。
+管理器在队列就绪后启动应用，并在这次专用会话结束时关闭自己的桥接进程。
 
 ## 依赖与构建
 
@@ -69,17 +69,22 @@ PREFIX="$HOME/.local/share/wecom/prefix"
 
 ## 安装预检
 
-在构建成功后运行下面的命令。当前版本预期返回非零退出码，
-并显示上文所述的哈希限制提示。此时不要移除旧模块或执行正式安装。
-
 ```bash
 ./wecom-fix install desktop --prefix "$PREFIX" --dry-run
 ```
 
+预检通过且旧模块已移除后，正常退出该前缀的所有 Wine 进程，再安装。
+
+```bash
+./wecom-fix install desktop --prefix "$PREFIX"
+./wecom-fix doctor --prefix "$PREFIX"
+./wecom-fix launch --prefix "$PREFIX"
+```
+
 ### 转接器设计
 
-设计中通过前缀的 `explorer.exe=native` DLL 覆盖、宿主桥接器和私有
-`bin` 目录处理请求。模块本身不改 Linux 全局或用户的 MIME 默认程序。
+启动器只在当前进程环境设置 `explorer.exe=n` 并加入私有 `bin` 目录。
+模块本身不改 Linux 全局或用户的 MIME 默认程序。
 
 队列位于当前前缀对应的私有安装状态目录，目录权限为 `0700`，
 队列为当前用户所有的 `0600` 常规文件；拒绝符号链接和硬链接。
@@ -160,17 +165,20 @@ WINEPREFIX="$PREFIX" wine reg import modules/desktop/office.reg
 
 2026-09-28，Arch Linux、Wine 11.18 环境下的 32/64 位编译通过；
 中文空格路径解析、不完整请求重试、异常队列拒绝和 URI 规范化测试通过。
-Bubblewrap 文件绑定及原始 Explorer 回退尚未完成端到端桌面验证。
+当时尚未完成 Bubblewrap 文件绑定和原始 Explorer 回退的端到端验证。
+
+2026-12-17 在 Wine 11.23-1 的隔离桌面实测，`/select,` 打开含中文和空格的目录，
+窗口归属于匹配的私有 Explorer，关闭后会话能自行结束。另在已登录的企微中正常退出，
+确认桌面、队列和 Wine 服务一起结束。未修改现有 MIME 关联。
 
 ## 回滚已有模块
 
-仅在此前由统一管理器安装且保留安装记录时使用。当前版本无法重新安装此模块，
-回滚前请确认已有其他可用方案。先正常退出企业微信。
+仅在此前由统一管理器安装且保留安装记录时使用。先正常退出企业微信。
 
 ```bash
 ./wecom-fix remove desktop --prefix "$PREFIX"
 ```
 
-管理器按记录撤销本模块安装状态并恢复原 DLL 覆盖值。
+管理器按记录移除模块。若旧记录包含 DLL 覆盖值，会恢复安装前的值。
 由于文件绑定只存在于启动进程视图，不需要往前缀复制回旧 Explorer。
 可选的 MIME 默认程序另按本页恢复命令回滚。

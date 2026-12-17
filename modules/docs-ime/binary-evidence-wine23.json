@@ -1,0 +1,42 @@
+{
+  "profile": "wine-11.23-1",
+  "checked_on": "2026-12-17",
+  "package": "Arch wine 11.23-1",
+  "source_evidence": "abi-evidence-wine23.json",
+  "components": [
+    {
+      "target": "/usr/lib/wine/i386-windows/imm32.dll",
+      "sha256":
+        "0225927349a846e2aa9c78b808244acedeb7155068c0d06363529c1cd0dc1630",
+      "matches_installed_package": true
+    },
+    {
+      "target": "/usr/lib/wine/i386-windows/win32u.dll",
+      "sha256":
+        "95311bfe5c826f883fe6aceb7d5b8b37e47fa6db800315aff70a77626a281251",
+      "matches_installed_package": true
+    },
+    {
+      "target": "/usr/lib/wine/x86_64-windows/wow64win.dll",
+      "sha256":
+        "93f3bb877813ec68543f8554e8a2ff148bde396304d4aca33e9421b21f272914",
+      "matches_installed_package": true
+    },
+    {
+      "target": "/usr/lib/wine/x86_64-unix/win32u.so",
+      "sha256":
+        "28bf8dc7740a2e0e1bbd1da67789cd1ce78fc3dcdab24b2ab777560234031381",
+      "matches_installed_package": true
+    },
+    {
+      "target": "/usr/lib/wine/x86_64-unix/winex11.so",
+      "sha256":
+        "c086957fc462894bc629d0be2d386a3d1d9e8d33b5980960798ee968dfe194c8",
+      "matches_installed_package": true
+    }
+  ],
+  "checks": [
+    "Arch package signature and original files",
+    "Two matching prefix DLLs and three WeCom executable hashes"
+  ]
+}

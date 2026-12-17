@@ -82,6 +82,52 @@ class ManagerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "版本不匹配"):
                 m.check_targets(module, {})
 
+    def test_build_profile_rejects_wrong_source_and_artifact(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "original.so"
+            artifact = root / "patched.so"
+            target.write_bytes(b"current")
+            artifact.write_bytes(b"current patch")
+            module = {
+                "build_profile": "build-profile.json",
+                "artifacts": ["build-profile.json", artifact.name],
+                "bindings": [{
+                    "target": str(target), "source": artifact.name,
+                    "sha256_by_profile": {"current": m.digest(target)},
+                }],
+            }
+            record = {
+                "schema": 1, "profile": "current",
+                "targets": {str(target): m.digest(target)},
+                "files": {artifact.name: m.digest(artifact)},
+            }
+            path = root / "build-profile.json"
+            m.write_json(path, record)
+            m.check_targets(module, {}, root)
+            for field, value in (
+                    ("profile", "old"), ("targets", {}), ("files", {}),
+                    ("schema", 2), ("profile", "")):
+                with self.subTest(field=field):
+                    m.write_json(path, dict(record, **{field: value}))
+                    with self.assertRaises(ValueError):
+                        m.check_targets(module, {}, root)
+            m.write_json(path, record)
+            artifact.write_bytes(b"old patch")
+            with self.assertRaisesRegex(ValueError, "产物与兼容记录"):
+                m.check_targets(module, {}, root)
+            with self.assertRaisesRegex(ValueError, "缺少构建兼容记录"):
+                m.check_targets(module, {})
+
+    def test_unverified_source_targets_cannot_bypass_hash_limit(self):
+        module = {
+            "build_profile": "build-profile.json",
+            "bindings": [{"target": "/unused",
+                          "from_build_profile": True}],
+        }
+        with self.assertRaisesRegex(ValueError, "缺少哈希限制"):
+            m.check_targets(module, {})
+
     def test_artifact_tampering_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

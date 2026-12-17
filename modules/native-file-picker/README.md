@@ -9,7 +9,7 @@ GTK 窗口中的“使用原窗口”可以对当前请求恢复原选择器。
 ## 适用范围
 
 - 仅企业微信专用前缀内的 `WXWork.exe`、`WXWorkWeb.exe`。
-- Wine 11.22 的已验证 `comdlg32.dll`；启动时校验两个架构的哈希。
+- Arch Wine 11.22-1、11.23-1。启动时校验同组双架构 `comdlg32.dll` 的哈希。
 - Win32 经典打开框与 `IFileOpenDialog`；保存框与纯文件夹框不接管。
 - 中文、空格、单选及同目录多选；文件类型筛选不区分大小写。
 - 带额外自定义控件、不兼容布局或过长路径会保留或恢复原窗口。
@@ -22,7 +22,8 @@ Thunar 是文件管理器，不提供这里需要的 Win32 文件选择返回协
 ## 构建与现有启动器安装
 
 依赖 Python 3、PyGObject、GTK 3、Wine、Bubblewrap 和 MinGW x64 GCC。
-还需已有企业微信的 `wine-runtime-compat` 已验证运行时配置；
+取消后恢复键盘输入还需 Hyprland 的 `hyprctl` 和 `python-xlib`。
+运行桥接需要已有企业微信的 `wine-runtime-compat` 已验证运行时配置。
 本模块有独立安装器，`wecom-fix list` 不列出此模块。
 运行环境来源与边界见[已有启动器运行环境说明][runtime]。
 
@@ -30,10 +31,10 @@ Thunar 是文件管理器，不提供这里需要的 Win32 文件选择返回协
 
 1. `~/.local/share/wecom-hyprland/wine-runtime-compat/` 下已经有
    `launch-existing.py` 和 `installed.json`。传入的前缀须与清单一致。
-2. 桥接运行时选中的配置为 `wine-11.22-1`，并且两个架构的
+2. 桥接运行时选中的配置为 `wine-11.22-1` 或 `wine-11.23-1`，两个架构的
    `comdlg32.dll` 都通过核验。其他版本会保留原窗口。
 3. 已有启动器只含一处 `app_dir="$WINEPREFIX/drive_c/Program Files (x86)/WXWork"`，
-   还没有文件选择桥接标记块。目标目录的父目录应已存在，目标目录本身须尚未创建。
+   首次安装时没有文件选择桥接标记块。目标目录的父目录应已存在，目标目录本身须尚未创建。
 4. 返回选择结果时会检查前缀中的 `Z:` 盘是否映射到 `/`。映射不同请使用原窗口，
    无需为了本模块扩大已有前缀能访问的目录范围。
 
@@ -46,7 +47,10 @@ python3 modules/native-file-picker/install-existing.py \
   --build build/native-file-picker
 ```
 
-安装器创建启动器备份，只添加自己的标记区块。
+初次安装创建启动器备份，只添加自己的标记区块。旧的单版本记录只接受 11.22。
+已有标记区块时，在上面命令末尾加 `--update` 并换一个尚不存在的 `--destination`。
+安装器核对唯一标记块和前缀，原位更新区块，保留旧目录与本次启动器备份。
+旧桥接实例正常退出后再用新入口启动。
 以后从此启动器打开企业微信时，辅助程序自动启动，不需单独执行命令。
 这不是桌面登录自启动；直接绕过该启动器运行 `WXWork.exe` 不会自动加载。
 已启动的企业微信可独立运行安装目录中的 `bridge.py --prefix ...`，
@@ -68,6 +72,12 @@ python3 modules/native-file-picker/install-existing.py \
 实机检查仅打开与取消选择器，不发送消息、不上传附件、不提交审批。
 
 ## 验证
+
+2026-12-17 在 11.23-1 上，32/64 位的经典 ANSI、Unicode 和 COM 选择器共
+20 项隔离测试通过。真实审批表打开并取消 GTK 对话框后，XWayland 有时仍把
+键盘焦点留在 `PointerRoot`。现在只在原窗口关闭、没有新请求、Hyprland 与 X11
+均指向同一前缀的企微主窗时，恢复这个空缺的焦点。已有其他输入焦点时不会改动。
+实测连续取消两次后，Rime 仍能在请假事由中显示候选并上屏。
 
 2026-11-17 在企业微信 5.0.11.6018、Wine 11.22、Hyprland 0.57
 中实测聊天发送文件和审批添加附件的 GTK 打开、取消及返回界面。

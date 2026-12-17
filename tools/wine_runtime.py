@@ -29,12 +29,21 @@ class Flock(ctypes.Structure):
                 ("pid", ctypes.c_int)]
 
 
-def server_hash(prefix):
+WITNESS = "WECOM_VERIFIED_WINE_SERVER"
+
+
+def process_start(pid):
+    value = (Path("/proc") / str(pid) / "stat").read_text()
+    return value.rsplit(")", 1)[1].split()[19]
+
+
+def server_hash(prefix, witness=None):
     info = prefix.stat()
     name = f"server-{info.st_dev:x}-{info.st_ino:x}"
     lock = Path("/tmp") / f".wine-{os.getuid()}" / name / "lock"
     try:
-        fd = os.open(lock, os.O_RDONLY | os.O_CLOEXEC | os.O_NOFOLLOW)
+        fd = os.open(lock, os.O_RDONLY | os.O_CLOEXEC |
+                     os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return None
     try:
@@ -56,12 +65,29 @@ def server_hash(prefix):
             if owner is None:
                 return None
             try:
-                actual = digest(Path("/proc") / str(owner) / "exe")
+                started = process_start(owner)
+                try:
+                    actual = digest(Path("/proc") / str(owner) / "exe")
+                except PermissionError:
+                    # A sibling bubblewrap view cannot reopen the original
+                    # process image. Match the host's already verified owner,
+                    # lock identity, start time, and this view's own server.
+                    if witness is not None or not os.environ.get(MARKER):
+                        raise
+                    actual = digest("/usr/bin/wineserver")
+                    expected = f"{name}:{owner}:{started}:{actual}"
+                    if os.environ.get(WITNESS) != expected:
+                        raise
+                if process_start(owner) != started:
+                    continue
             except FileNotFoundError:
                 if owner_now() != owner:
                     continue
                 raise ValueError("无法校验仍在运行的企业微信服务")
             if owner_now() == owner:
+                if witness is not None:
+                    witness[WITNESS] = (
+                        f"{name}:{owner}:{started}:{actual}")
                 return actual
         raise ValueError("企业微信服务正在切换，请稍后重试")
     finally:
@@ -205,7 +231,8 @@ def main():
         name, reason = choose(policy, system, server_hash(prefix))
         profile = policy["profiles"][name]
         verify_bundle(profile)
-        running = server_hash(prefix)
+        external = {}
+        running = server_hash(prefix, external)
         if running is not None and running != profile["server_sha256"]:
             raise ValueError("企业微信会话版本已变化，请稍后重试")
         command = command_for(profile, original)
@@ -222,6 +249,8 @@ def main():
                            WINELOADER="/usr/bin/wine",
                            WINESERVER="/usr/bin/wineserver")
         environment[MARKER] = name
+        environment.pop(WITNESS, None)
+        environment.update(external)
         environment.pop("WECOM_WINESERVER_VIEW", None)
         os.execvpe(command[0], command, environment)
     except (OSError, ValueError, KeyError, TypeError) as error:

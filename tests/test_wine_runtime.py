@@ -2,6 +2,8 @@ import copy
 import importlib.util
 from pathlib import Path
 import tempfile
+import os
+from unittest import mock
 import unittest
 
 
@@ -10,6 +12,50 @@ SPEC = importlib.util.spec_from_file_location(
     "wine_runtime", ROOT / "tools/wine_runtime.py")
 RUNTIME = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RUNTIME)
+
+
+class ActiveServerTests(unittest.TestCase):
+    def test_nested_view_requires_the_same_lock_owner_and_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            info = root.stat()
+            name = f"server-{info.st_dev:x}-{info.st_ino:x}"
+            fd = os.open(root / "lock", os.O_CREAT | os.O_RDWR, 0o600)
+            self.addCleanup(os.close, fd)
+            owner = RUNTIME.Flock(RUNTIME.fcntl.F_WRLCK, 0, 0, 1, 123)
+            expected = f"{name}:123:456:sha"
+
+            def digest(path):
+                if str(path) == "/usr/bin/wineserver":
+                    return "sha"
+                raise PermissionError
+
+            with (
+                mock.patch.object(RUNTIME.os, "open",
+                                  side_effect=lambda *a: os.dup(fd)),
+                mock.patch.object(RUNTIME.fcntl, "fcntl",
+                                  return_value=bytes(owner)),
+                mock.patch.object(RUNTIME, "process_start",
+                                  return_value="456"),
+                mock.patch.dict(os.environ, {}, clear=True),
+            ):
+                witness = {}
+                with mock.patch.object(RUNTIME, "digest", return_value="sha"):
+                    self.assertEqual(RUNTIME.server_hash(root, witness), "sha")
+                self.assertEqual(witness, {RUNTIME.WITNESS: expected})
+                with mock.patch.object(RUNTIME, "digest", side_effect=digest):
+                    os.environ.update(witness)
+                    with self.assertRaises(PermissionError):
+                        RUNTIME.server_hash(root)
+                    os.environ[RUNTIME.MARKER] = "wine-11.23-1"
+                    self.assertEqual(RUNTIME.server_hash(root), "sha")
+                    with self.assertRaises(PermissionError):
+                        RUNTIME.server_hash(root, {})
+                    for field in (name, "123", "456", "sha"):
+                        os.environ[RUNTIME.WITNESS] = expected.replace(
+                            field, "bad")
+                        with self.assertRaises(PermissionError):
+                            RUNTIME.server_hash(root)
 
 
 class RuntimeSelection(unittest.TestCase):

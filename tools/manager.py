@@ -205,7 +205,77 @@ def equivalent(a, b):
     return a["value"] == b["value"]
 
 
+def check_build_profile(module, targets, artifacts, profiles=None):
+    """Bind a source-built private library to its verified system inputs."""
+    name = module.get("build_profile")
+    if not name:
+        return
+    if artifacts is None:
+        raise ValueError("缺少构建兼容记录；请重新构建。")
+    names = set(module.get("artifacts", []))
+    if name not in names or Path(name).name != name:
+        raise ValueError("构建兼容记录配置无效。")
+    folder = Path(artifacts)
+    path = folder / name
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("缺少常规构建兼容记录；请重新构建。")
+    record = read_json(path)
+    if not isinstance(record, dict) or record.get("schema") != 1:
+        raise ValueError("构建兼容记录格式无效。")
+    if not isinstance(record.get("profile"), str) or not record["profile"]:
+        raise ValueError("构建兼容记录缺少版本标识。")
+    if record.get("targets") != targets:
+        raise ValueError("构建原件与当前系统不匹配；请重新构建。")
+    if profiles is not None and record.get("profile") not in profiles:
+        raise ValueError("构建配置与当前系统版本不匹配。")
+    files = record.get("files")
+    if not isinstance(files, dict) or set(files) != names - {name}:
+        raise ValueError("构建产物记录不完整。")
+    for binding in module.get("bindings", []):
+        if binding.get("source") not in files:
+            raise ValueError("绑定组件未纳入构建产物校验。")
+    for filename, sha in files.items():
+        if Path(filename).is_absolute() or ".." in Path(filename).parts:
+            raise ValueError("构建产物路径无效。")
+        artifact = folder / filename
+        if (not artifact.is_file() or artifact.is_symlink()
+                or digest(artifact) != sha):
+            raise ValueError(f"构建产物与兼容记录不匹配：{filename}")
+
+
+def desktop_runtime(module, artifacts):
+    """仅 desktop 独立转接器可以采用动态 PE 校验，不泛化免哈希绑定。"""
+    name = module.get("desktop_launch")
+    if (module.get("id") != "desktop" or name != "launch-existing.py" or
+            name not in module.get("artifacts", []) or
+            any(module.get(key) for key in
+                ("bindings", "guards", "helpers", "environment", "path"))):
+        raise ValueError("desktop 启动钩子配置无效")
+    if artifacts is None:
+        raise ValueError("desktop 缺少已校验构建产物")
+    path = Path(artifacts) / name
+    if not path.is_file() or path.is_symlink():
+        raise ValueError("desktop 启动钩子必须是已校验的常规文件")
+    # Never import code from a writable artifact directory.
+    trusted = ROOT / "modules/desktop/launch-existing.py"
+    if digest(path) != digest(trusted):
+        raise ValueError("桌面启动器源码与产物不匹配，请重新构建")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "desktop_launch", trusted)
+    runtime = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runtime)
+    return runtime
+
+
 def check_targets(module, context, artifacts=None):
+    if "desktop_launch" in module:
+        runtime = desktop_runtime(module, artifacts)
+        _, _, bindings = runtime.check_files(context["prefix"], artifacts)
+        # Preserve the observed file digests for doctor and launch in
+        # addition to checking each PE and both original architectures.
+        paths = bindings[2::3] + list(runtime.ORIGINALS.values())
+        return {str(p): digest(p) for p in paths}
     targets = {}
     profiles = None
     for item in module.get("guards", []) + module.get("bindings", []):
@@ -249,6 +319,7 @@ def check_targets(module, context, artifacts=None):
         if (record["targets"] != targets or not profiles or
                 record["profile"] not in profiles):
             raise ValueError("XIM 补丁构建与当前系统不匹配。")
+    check_build_profile(module, targets, artifacts, profiles)
     return targets
 
 
@@ -397,6 +468,9 @@ def verify_record(path):
     if not record.get("ready"):
         raise ValueError("上次安装未完成，请先 remove 回滚。")
     verify_installed_files(record, path.parent)
+    module = record.get("module", {})
+    if module.get("id") == "desktop" and "desktop_launch" not in module:
+        raise ValueError("桌面模块旧安装需先 remove，再重新构建安装")
     return record
 
 
@@ -499,11 +573,21 @@ def launch_locked(args, prefix):
     bindings = []
     helpers = []
     preloads = []
+    desktop = None
     for path in installed(prefix):
         record = verify_record(path)
         module = record["module"]
         context = variables(prefix, record["app_version"], module["id"])
         check_state_path(module, context)
+        if "desktop_launch" in module:
+            runtime = desktop_runtime(module, path.parent)
+            runtime.check_files(prefix, path.parent)
+            desktop = [sys.executable,
+                       str(path.parent / module["desktop_launch"]),
+                       "--prefix", str(prefix), "--state-dir",
+                       str(state_path(prefix) / "desktop"), "--artifacts",
+                       str(path.parent), "--managed-session", "--"]
+            env.pop("WECOM_DESKTOP_VIEW", None)
         for key, value in module.get("environment", {}).items():
             env[key] = expand(value, context)
         if module.get("path"):
@@ -544,6 +628,8 @@ def launch_locked(args, prefix):
     command += bindings + [
         sys.executable, str(ROOT / "tools/session.py"), str(specification),
     ]
+    if desktop:
+        command = desktop + command
     result = subprocess.run(command, env=env, check=False)
     if result.returncode:
         raise subprocess.CalledProcessError(result.returncode, command)

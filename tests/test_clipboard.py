@@ -54,6 +54,13 @@ GOLDEN_OLD_PROFILES = {
 }
 
 
+GOLDEN_OLD_PROFILES["11.22-1"] = (
+    "8875827402da7abab8a22ae763836bf5bbcac3994ef3f3df2e99853e44a5bdb1",
+    "79b4d7304b36e4843155cbb8eea3eae475accc3ec1cba594f8eb012cd9e84244",
+    "e5c98a90478efdfd8fdd62c997c90f5169782aede22454be335e76f31a78e5fe",
+)
+
+
 class ClipboardGuards(unittest.TestCase):
     def test_old_profiles_preserve_independent_golden_fingerprints(self):
         # 固定此前发布的配对，不由当前配置互相推导，防止同步误改漏检。
@@ -79,7 +86,8 @@ class ClipboardGuards(unittest.TestCase):
         module = json.loads((MODULE / "module.json").read_text())
         pairs = {p["source_sha256"]: p["candidate_sha256"]
                  for p in BUILD.PROFILES}
-        self.assertEqual(len(pairs), 5)
+        self.assertEqual(len(pairs), 6)
+        self.assertIn(VERIFY.SOURCE_PRODUCT, pairs.values())
         self.assertEqual(set(pairs.values()), VERIFY.FIXED)
         self.assertTrue(set(pairs).isdisjoint(pairs.values()))
         for binding in module["bindings"]:

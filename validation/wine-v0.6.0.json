@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "tag": "v0.6.0",
+  "source_sha256":
+    "d41a338e81f1bbbc8c6596f0ee92bbfcecc5e604378cae166acbe63de3b15b0e",
+  "arch": {
+    "pkgname": "wine",
+    "repo": "extra",
+    "arch": "x86_64",
+    "epoch": 0,
+    "pkgver": "11.23",
+    "pkgrel": "1",
+    "filename": "wine-11.23-1-x86_64.pkg.tar.zst",
+    "compressed_size": 81060631,
+    "build_date": "2026-11-28T07:20:20Z"
+  },
+  "package": {
+    "files": 4139,
+    "links": 14,
+    "sha256": "b75cfc69e706f19c2b32dbf85cd72c1e1ac1035d591a050601e4833e31b713ee"
+  },
+  "desktop": [
+    "launch-exit",
+    "workbench-rime",
+    "search",
+    "picker-refocus",
+    "clipboard-in-out",
+    "camera-preview"
+  ],
+  "modules": [
+    "camera",
+    "clipboard",
+    "desktop",
+    "display",
+    "docs",
+    "docs-ime",
+    "meeting",
+    "screencast",
+    "wine-server",
+    "xim-reconnect"
+  ],
+  "tests": 283,
+  "skipped": 0,
+  "xim_cases": 19,
+  "smoke": [
+    "private desktop exited",
+    "Thunar selected folder",
+    "RichEdit",
+    "Wine job i686",
+    "Wine job x86_64",
+    "GTK 20"
+  ],
+  "checked_at": "2026-12-17T10:46:05+00:00"
+}

@@ -1,7 +1,7 @@
 {
   "id": "docs-ime",
   "title": "共享文档与工作台中文输入",
-  "description": "为共享文档和工作台网页转交 XIM 中文输入，支持已核验的 Wine 11.18–11.22 构建",
+  "description": "为共享文档和工作台网页转交 XIM 中文输入，支持已核验的 Wine 11.18–11.23 构建",
   "dependencies": [
     "python3",
     "i686-w64-mingw32-gcc",
@@ -38,7 +38,9 @@
         "wine-11.21-1":
           "5a2dfb1231ddf8ec232277cb3b49be8110b8cdbbdc4fcdd687e6570aa0e72e2d",
         "wine-11.22-1":
-          "7ffc21caae0be6882adb5644b2de7ab36cc9cd0b801df6bf2d49de88336f52ef"
+          "7ffc21caae0be6882adb5644b2de7ab36cc9cd0b801df6bf2d49de88336f52ef",
+        "wine-11.23-1":
+          "0225927349a846e2aa9c78b808244acedeb7155068c0d06363529c1cd0dc1630"
       }
     },
     {
@@ -53,7 +55,9 @@
         "wine-11.21-1":
           "640c498aa5cdebd7859bbac694616c31704170faff9af86710cc87ec9372feb8",
         "wine-11.22-1":
-          "47e4845322953e19663c2df028ab5444eca11e757f48bf9987fadaf9e09daf13"
+          "47e4845322953e19663c2df028ab5444eca11e757f48bf9987fadaf9e09daf13",
+        "wine-11.23-1":
+          "95311bfe5c826f883fe6aceb7d5b8b37e47fa6db800315aff70a77626a281251"
       }
     },
     {
@@ -68,7 +72,9 @@
         "wine-11.21-1":
           "be8babb3d9561bf95342a8b667ae1bbe4061bc45d2a15486bba574e38807e84e",
         "wine-11.22-1":
-          "5fd8bc3cdbb59be61f95efeaf0a4526de953547eb59660ddae0abcea42d95e43"
+          "5fd8bc3cdbb59be61f95efeaf0a4526de953547eb59660ddae0abcea42d95e43",
+        "wine-11.23-1":
+          "93f3bb877813ec68543f8554e8a2ff148bde396304d4aca33e9421b21f272914"
       }
     },
     {
@@ -83,7 +89,9 @@
         "wine-11.21-1":
           "d6764b451d0ad2da6f148ef5841e717d202b767e4bdf27f31336bbf317e9e89e",
         "wine-11.22-1":
-          "0fac01e0529cc6ea712764f5f7249068c3c8a2a980de8f651b3e620ea0719ebd"
+          "0fac01e0529cc6ea712764f5f7249068c3c8a2a980de8f651b3e620ea0719ebd",
+        "wine-11.23-1":
+          "28bf8dc7740a2e0e1bbd1da67789cd1ce78fc3dcdab24b2ab777560234031381"
       }
     },
     {
@@ -98,7 +106,9 @@
         "wine-11.21-1":
           "a61995a7798cc6aaf2b92356bdaddedec1d376d3a2c9a2e8826ad1278894b117",
         "wine-11.22-1":
-          "619001e1cbe4412ad19bfdbb7ddee48f6cc2296f1c9d5cb57bcd6125f9457c84"
+          "619001e1cbe4412ad19bfdbb7ddee48f6cc2296f1c9d5cb57bcd6125f9457c84",
+        "wine-11.23-1":
+          "c086957fc462894bc629d0be2d386a3d1d9e8d33b5980960798ee968dfe194c8"
       }
     },
     {
@@ -113,7 +123,9 @@
         "wine-11.21-1":
           "5a2dfb1231ddf8ec232277cb3b49be8110b8cdbbdc4fcdd687e6570aa0e72e2d",
         "wine-11.22-1":
-          "7ffc21caae0be6882adb5644b2de7ab36cc9cd0b801df6bf2d49de88336f52ef"
+          "7ffc21caae0be6882adb5644b2de7ab36cc9cd0b801df6bf2d49de88336f52ef",
+        "wine-11.23-1":
+          "0225927349a846e2aa9c78b808244acedeb7155068c0d06363529c1cd0dc1630"
       }
     },
     {
@@ -128,7 +140,9 @@
         "wine-11.21-1":
           "640c498aa5cdebd7859bbac694616c31704170faff9af86710cc87ec9372feb8",
         "wine-11.22-1":
-          "47e4845322953e19663c2df028ab5444eca11e757f48bf9987fadaf9e09daf13"
+          "47e4845322953e19663c2df028ab5444eca11e757f48bf9987fadaf9e09daf13",
+        "wine-11.23-1":
+          "95311bfe5c826f883fe6aceb7d5b8b37e47fa6db800315aff70a77626a281251"
       }
     },
     {

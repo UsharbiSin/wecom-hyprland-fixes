@@ -4,8 +4,8 @@
 可以按问题选择窗口、中文输入、文档、会议或剪贴板模块。
 仓库提供源码和操作说明，需要已有可运行的企业微信专用前缀。
 
-**v0.5.0** 增加工作台中文输入和搜索弹窗修复，扩展 XIM 重连支持，
-并提供限时通知诊断工具。已有部署请先看[升级说明][upgrade]和[变更记录][changes]。
+**v0.6.0** 适配 Arch Wine 11.23-1，修复桌面转接、进程退出和关闭附件窗口后的中文输入。
+已有部署请先看[升级说明][upgrade]、[11.23 验证记录][wine23]和[变更记录][changes]。
 
 ## 目录
 
@@ -23,12 +23,12 @@
 | 桌面 | Hyprland 0.56.2 和 0.57 系列，按功能分别在 XWayland 下验证 |
 | 企业微信 | Windows 版 5.0.11.6018 |
 | 内置会议 | 3.26.511.637 |
-| Wine | `clipboard` 和 `docs-ime` 已核验 11.18–11.22，`camera` 限 11.17 |
+| Wine | `clipboard`、`docs-ime` 支持 11.18–11.23 的核验版本，其他模块见下表 |
 | XIM 重连 | Arch libx11 1.8.13-2、1.8.14-1，按系统库哈希选择源码 |
 | 前缀 | 已安装企业微信的独立 Wine 前缀 |
 
-各模块独立核对所需组件。Wine 11.23 下有 [XIM 重连验证记录][xim-test]，
-仓库中的 `docs-ime`、`clipboard` 和 GTK 文件选择桥接没有新增 11.23 配置。
+各模块独立核对所需组件。`camera` 核对 11.17 和 11.20–11.23 的后端组合。
+`wine-server` 只支持 Arch Wine 11.23-1，`xim-reconnect` 另需核对系统 libX11。
 剪贴板的有限元数据兼容范围见[图片剪贴板说明][clipboard]。
 
 ## 功能说明
@@ -41,25 +41,25 @@
 | 模块 | 解决的问题 | 详细说明 |
 | --- | --- | --- |
 | `display` | 搜索结果闪退、装饰黑框、菜单输入、96 DPI 会议控件 | [窗口与 DPI][display] |
-| `desktop` | Thunar、办公文件和链接转接，当前安装受限 | [桌面集成][desktop] |
+| `desktop` | Thunar、办公文件和链接转接 | [桌面集成][desktop] |
 | `docs` | 共享文档白屏、文档宿主 DPI 不一致 | [文档修复][documents] |
 | `docs-ime` | 工作台审批备注、共享文档中文输入及文档候选定位 | [中文输入][docs-ime] |
 | `xim-reconnect` | Fcitx 重启后工作台、聊天只出字母，无中文候选 | [输入法重连][xim-reconnect] |
 | `meeting` | 内置会议入口缺失及并发运行库加载 | [会议依赖][meeting] |
-| `camera` | Wine 11.17 摄像头格式枚举崩溃 | [摄像头修复][camera] |
+| `camera` | 摄像头格式枚举崩溃 | [摄像头修复][camera] |
 | `screencast` | 内置会议读取不到完整 Wayland 桌面 | [屏幕共享][screencast] |
 | `clipboard` | 双向图片粘贴、避免干扰 WPS 富格式 | [图片剪贴板][clipboard] |
+| `wine-server` | Wine 11.23 特定作业关闭时进程异常退出 | [进程兼容][wine23] |
 | `copyq` | 企业微信新图片历史缺少缩略图 | [CopyQ 历史预览][copyq] |
 
-`./wecom-fix list` 列出上表 10 个模块。`copyq` 是用户桌面规则，
-无需 Wine 前缀。`desktop` 缺少三个 Explorer 绑定目标的哈希限制，
-当前管理器会在安装预检时停止。已有可用的桌面转接请先保留。
+`./wecom-fix list` 列出上表 11 个模块。10 个按前缀安装，`copyq` 是用户桌面规则。
+使用已有启动器时，先核对私有 Wine 环境是否已经包含相同修复。
 
 ### 已有启动器与独立工具
 
 | 需求 | 使用入口 | 适用条件 |
 | --- | --- | --- |
-| 使用 GTK 3 选择附件 | [native-file-picker][picker] | 受管启动器及 Wine 11.22 配置 |
+| 使用 GTK 3 选择附件 | [native-file-picker][picker] | 受管启动器及 Wine 11.22 或 11.23 |
 | 系统升级后继续使用成套的 Wine 环境 | [运行环境选择][runtime] | 已有完整运行环境和部署记录 |
 | 排查标准气泡通知是否到达 | [通知诊断][notify] | 旧版固定 Explorer 路径，需自备诊断组件 |
 
@@ -141,13 +141,15 @@ flowchart LR
 Arch Wine `11.22-1` 的源码、包与构建核验见
 [Wine 11.22 记录](docs/features/docs-ime-wine22.md)。
 2026-12-07 已在该运行环境的企业微信工作台审批备注中验证 Rime 中文输入。
-2026-12-17 的重连检查在真实企微中确认 XIM 焦点恢复，另用双进程测试窗口
-验证输入法重启前后均可选字上屏。真实审批单未写入测试内容。
+2026-12-17 在 Wine `11.23-1` 的真实企微工作台中验证了 Rime 候选、选字上屏及
+取消附件选择后的再次输入。另用[双进程测试窗口][xim-test]验证 Fcitx5 重启后的重连。
+其余实测和隔离测试见[验证矩阵](docs/validation.md)。
 
 Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 屏幕共享不能自动排除会议自己的窗口，多显示器和不同缩放需单独测试。
 使用旧全局图片转换服务的用户，请先阅读[剪贴板迁移说明][legacy]。
 
+[wine23]: docs/features/wine-11.23.md
 [display]: docs/features/display.md
 [desktop]: docs/features/desktop.md
 [documents]: docs/features/docs.md

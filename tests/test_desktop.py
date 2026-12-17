@@ -65,7 +65,8 @@ class DesktopTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             target = root / "target"
-            target.touch(mode=0o644)
+            target.touch(mode=0o600)
+            target.chmod(0o644)  # Keep the rejection fixture under umask 077.
             with self.assertRaises(PermissionError):
                 bridge.secure_open(target)
             target.chmod(0o600)
