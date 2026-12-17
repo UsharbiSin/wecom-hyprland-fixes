@@ -20,3 +20,15 @@ jobs:
         run: python3 tools/check-contribution.py "$GITHUB_EVENT_PATH"
       - name: 检查格式、脚本和单元测试
         run: python3 tools/check.py
+      - name: 复核本次 PR 新增的 Wine 发版记录
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff --diff-filter=AM --name-only -z "$BASE_SHA"...HEAD \
+            -- 'validation/wine-v*.json' > "$RUNNER_TEMP/wine-records"
+          while IFS= read -r -d '' path; do
+            tag=${path#validation/wine-}
+            python3 tools/wine_release.py verify --tag="${tag%.json}"
+          done < "$RUNNER_TEMP/wine-records"

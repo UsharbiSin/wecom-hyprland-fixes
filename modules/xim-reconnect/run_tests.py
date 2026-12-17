@@ -146,7 +146,7 @@ def main():
         with (temporary / "xvfb.log").open("w") as log:
             xvfb = subprocess.Popen([
                 args.xvfb, display, "-noreset", "-nolisten", "tcp",
-                "-screen", "0", "800x600x24",
+                "-extension", "GLX", "-screen", "0", "800x600x24",
             ], stdout=log, stderr=log,
                env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
             try:

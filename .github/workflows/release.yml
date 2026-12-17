@@ -35,6 +35,8 @@ jobs:
           git merge-base --is-ancestor HEAD origin/main
       - name: 检查格式、脚本和离线测试
         run: python3 tools/check.py
+      - name: 复核 Arch 最新 Wine 和本次源码的实机验收记录
+        run: python3 tools/wine_release.py verify --tag="$RELEASE_TAG"
       - name: 生成分类说明并发布
         env:
           GH_TOKEN: ${{ github.token }}
