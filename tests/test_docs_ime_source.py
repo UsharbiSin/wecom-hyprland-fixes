@@ -55,7 +55,7 @@ class SourceAuditTests(unittest.TestCase):
                             new["source_sha256"]["include/ntuser.h"])
         self.assertEqual(old["source_sha256"]["dlls/win32u/imm.c"],
                          new["source_sha256"]["dlls/win32u/imm.c"])
-        for version in ("11.19", "11.20", "11.21", "11.22"):
+        for version in ("11.19", "11.20", "11.21", "11.22", "11.23"):
             evidence = self.audit.source_evidence(version)
             self.assertIn(version, evidence["versions"])
             for digest in evidence["source_sha256"].values():
@@ -75,8 +75,23 @@ class SourceAuditTests(unittest.TestCase):
         })
         self.assertEqual(set(current["reviewed_changes"]), changed)
 
+    def test_wine23_preserves_queue_and_reviews_dpi_changes(self):
+        old = self.audit.source_evidence("11.22")["source_sha256"]
+        new = self.audit.source_evidence("11.23")
+        self.assertEqual(new["versions"], ["11.23"])
+        sources = new["source_sha256"]
+        self.assertEqual(set(sources), set(old))
+        changed = {path for path in sources if sources[path] != old[path]}
+        self.assertEqual(changed, {
+            "include/ntuser.h", "dlls/win32u/message.c",
+            "dlls/win32u/sysparams.c", "dlls/win32u/input.c",
+        })
+        self.assertEqual(changed, set(new["reviewed_changes"]))
+        self.assertEqual(new["calls"]["NtUserImeDriverCall"], "0x0305")
+        self.assertEqual(new["calls"]["SetIMECompositionRect"], 6)
+
     def test_unknown_source_version_never_falls_back_to_old_evidence(self):
-        for version in ("11.18", "11.23", "11.22-staging", "../11.22"):
+        for version in ("11.18", "11.24", "11.23-staging", "../11.23"):
             with self.subTest(version=version):
                 with self.assertRaisesRegex(ValueError, "没有"):
                     self.audit.audit(self.source, version=version)

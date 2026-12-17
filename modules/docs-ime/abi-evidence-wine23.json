@@ -1,0 +1,46 @@
+{
+  "abi": "docs-ime-i686-v2",
+  "versions": [
+    "11.23"
+  ],
+  "upstream": "https://github.com/wine-mirror/wine",
+  "description":
+    "Source review only; unknown binaries still require exact profiles.",
+  "source_sha256": {
+    "include/immdev.h":
+      "289e0bc9f39045c075887236eeb6ba6691aa31f1d57c4756820be143ec3ea32d",
+    "include/ntuser.h":
+      "73ae8d74f1ed04257ce552466c66620fb356d23ef95237c5da474de464b8b651",
+    "dlls/win32u/message.c":
+      "ff3f485068dfb207d907d170d6240aa36d07f60471e2816b6bc7ecd355d91d81",
+    "dlls/wow64win/user.c":
+      "aaebe2859520e085febfd20407bb6fe06928d80c19c5d43256bd907b7422cad6",
+    "dlls/win32u/imm.c":
+      "66776b76a0d66987b09f911b4c6b52372182a6feb990a1e85b0002297414aa99",
+    "dlls/winex11.drv/xim.c":
+      "caa96e514832938423f9fdf8f1ef269b33ba23ce5bb6608f3222b166674674a4",
+    "dlls/imm32/ime.c":
+      "bcebe2ce9e5cc8b99727beadcc0dd5bf72403206691b66a6c9be13cc89f1e8ec",
+    "dlls/imm32/imm.c":
+      "c0511233694b0ec314b9124345a3fc4b230619c133f0d3f9bc6fe55a03be272a",
+    "dlls/win32u/sysparams.c":
+      "521431af1ec6388e352b5559a68ca7d09c5934ae38c6fb3e04ba090fd59e8644",
+    "dlls/win32u/input.c":
+      "3e6581a0476cc8f864bbf9a85bb6534bdfc00adf32a9c0d0037d5cd7bc117fbe"
+  },
+  "reviewed_changes": {
+    "include/ntuser.h":
+      "Swapchain invalidation added after WM_WINE_IME_NOTIFY.",
+    "dlls/win32u/message.c":
+      "Activation and swapchain changes. IME queue unchanged.",
+    "dlls/win32u/sysparams.c": "DPI scalars replace ratios. 0 is per-monitor.",
+    "dlls/win32u/input.c": "IME position uses scalar 0. Retest caret placement."
+  },
+  "commit":
+    "6a4bd25bb98dd0a840bef4a5ee8e8f4e07f3a987",
+  "calls": {
+    "NtUserImeDriverCall": "0x0305",
+    "SetIMECompositionRect": 6,
+    "WINE_IME_TO_ASCII_EX": 0
+  }
+}
