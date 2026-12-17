@@ -58,12 +58,14 @@ class SupervisorTests(TestCase):
 
     def fixture(self, temp, callback_rc=0, invalid=False, expire=True,
                 clock=None, stop_early=False, apply_rc=None,
-                launch_failure=False, apply_delay=0):
+                launch_failure=False, apply_delay=0, no_ready=False,
+                launcher_rc=None, preflight_failure=False):
         root = Path(temp)
         log = root / 'metadata.log'
         log.touch(mode=0o600)
         launcher = root / 'launcher'
-        launcher.touch()
+        if not preflight_failure:
+            launcher.touch()
         args = SimpleNamespace(
             prefix=root, launcher=launcher, log=log,
             windows_log='Z:\\fixture\\metadata.log',
@@ -77,7 +79,9 @@ class SupervisorTests(TestCase):
             if launch_failure:
                 raise OSError('launch_fixture_failed')
             when = datetime.now(module.UTC)
-            if invalid:
+            if no_ready:
+                data = ''
+            elif invalid:
                 data = 'SENSITIVE_FIXTURE_MUST_NOT_PRINT\n'
             else:
                 data = self.record(when, 'READY', 300, 42)
@@ -86,7 +90,9 @@ class SupervisorTests(TestCase):
                         when + timedelta(seconds=300), 'EXPIRED',
                     )
             log.write_text(data)
-            return SimpleNamespace(pid=1234, poll=lambda: None)
+            return SimpleNamespace(
+                pid=1234, returncode=launcher_rc, poll=lambda: launcher_rc,
+            )
 
         def fake_run(command, **_kwargs):
             sequence.append(command[0])
@@ -121,6 +127,85 @@ class SupervisorTests(TestCase):
         ):
             result = module.supervise(args)
         return result, output.getvalue(), launch, callbacks, sequence
+
+    def test_fifo_does_not_block_preflight(self):
+        with TemporaryDirectory() as temp:
+            fifo = Path(temp) / 'events'
+            os.mkfifo(fifo, 0o600)
+            real_open = os.open
+
+            def check_flags(path, flags):
+                # A regression should fail the test, not hang the whole suite.
+                self.assertTrue(flags & os.O_NONBLOCK)
+                return real_open(path, flags)
+
+            with patch.object(module.os, 'open', side_effect=check_flags):
+                with self.assertRaisesRegex(ValueError, 'regular'):
+                    module.open_private_empty_log(fifo)
+
+    def test_preflight_failure_before_managed_apply_runs_no_callback(self):
+        with TemporaryDirectory() as temp:
+            rc, _, launch, callbacks, _ = self.fixture(
+                temp, apply_rc=0, preflight_failure=True,
+            )
+        self.assertEqual(rc, 1)
+        launch.assert_not_called()
+        callbacks.assert_not_called()
+
+    def test_no_ready_before_deadline_is_incomplete(self):
+        clock = [0.0]
+        with TemporaryDirectory() as temp:
+            rc, out, _, callbacks, _ = self.fixture(
+                temp, no_ready=True, clock=clock, launcher_rc=0,
+            )
+        self.assertEqual(rc, 1)
+        self.assertIn('ready_seen=0', out)
+        self.assertEqual(callbacks.call_count, 1)
+        self.assertLess(clock[0], 331)
+
+    def test_failed_launch_without_ready_rolls_back_promptly(self):
+        clock = [0.0]
+        with TemporaryDirectory() as temp:
+            rc, out, _, _, sequence = self.fixture(
+                temp, no_ready=True, clock=clock, launcher_rc=1, apply_rc=0,
+            )
+        self.assertEqual(rc, 1)
+        self.assertIn('LAUNCHER_EXIT returncode=1', out)
+        self.assertLess(clock[0], 1)
+        self.assertEqual(
+            sequence, ['apply-fixture', 'launch', 'restore-fixture'],
+        )
+
+    def test_stalled_output_pipe_is_detected_before_printing(self):
+        reader, writer = os.pipe()
+        self.addCleanup(os.close, reader)
+        with os.fdopen(writer, 'w') as stream:
+            os.set_blocking(writer, False)
+            with self.assertRaises(BlockingIOError):
+                while True:
+                    os.write(writer, b'x' * 4096)
+            with redirect_stdout(stream), patch('builtins.print') as write:
+                with self.assertRaisesRegex(BlockingIOError, 'stalled'):
+                    module.emit('METADATA')
+                write.assert_not_called()
+
+    def test_broken_output_after_apply_still_restores(self):
+        def broken(event, **_fields):
+            if event != 'APPLY_DISK_BEGIN':
+                raise BrokenPipeError()
+
+        for restore_rc in (0, 1):
+            with (
+                self.subTest(restore_rc=restore_rc),
+                TemporaryDirectory() as temp,
+                patch.object(module, 'emit', side_effect=broken),
+            ):
+                rc, _, launch, _, sequence = self.fixture(
+                    temp, apply_rc=0, callback_rc=restore_rc,
+                )
+                self.assertEqual(rc, 2 if restore_rc else 1)
+                launch.assert_not_called()
+                self.assertEqual(sequence, ['apply-fixture', 'restore-fixture'])
 
     def test_supervision_keeps_stdio_private_and_restores(self):
         with TemporaryDirectory() as temp:

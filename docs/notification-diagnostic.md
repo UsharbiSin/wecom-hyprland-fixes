@@ -7,6 +7,10 @@
 
 ## 范围与准备
 
+仓库提供文件事务工具和限时监督脚本。记录事件的 Wine 诊断组件需另行准备。
+先核实已有启动器实际加载下述固定路径。如果启动器改用按哈希命名的
+`wine-shell-*.exe`，即使旧文件仍存在，也应停止此流程。不要改名或绕过路径检查。
+
 - 使用与实际 Wine 版本匹配、已通过隔离合成测试的私有组件。
 - 只替换明确指定前缀内的
   `drive_c/windows/system32/wecom-explorer-original.exe`。
@@ -65,17 +69,51 @@ python3 tools/notification_files.py prepare \
 python3 tools/notification_files.py status --state "$STATE"
 ```
 
-完成正常退出验证，并确认外层到期监督已启动后，才执行：
+## 监督一次诊断
+
+完成上述准备、确认受影响的进程已经正常退出后，再运行以下示例。
+由监督脚本执行切换及回退，避免在监督开始前单独运行 `apply`。
+`--confirm-processes-stopped` 代表调用者已经核实退出状态。
+
+`LAUNCHER` 指向已有的专用启动器。`LOG` 是本人所有、权限为
+`0600`、无其他硬链接的空白普通文件。`WINDOWS_LOG` 必须是同一个文件
+在该 Wine 前缀中的 Windows 路径。请在项目根目录设置这三个变量后运行。
 
 ```sh
-python3 tools/notification_files.py apply \
-  --state "$STATE" --confirm-processes-stopped
+APPLY_ARGV=$(python3 - "$STATE" <<'PY'
+import json
+import sys
+print(json.dumps([
+    sys.executable, "tools/notification_files.py", "apply",
+    "--state", sys.argv[1], "--confirm-processes-stopped",
+]))
+PY
+)
+python3 tools/notification_supervisor.py \
+  --prefix "$PREFIX" --launcher "$LAUNCHER" \
+  --log "$LOG" --windows-log "$WINDOWS_LOG" \
+  --apply-command-json "$APPLY_ARGV" \
+  --restore-command python3 tools/notification_files.py restore --state "$STATE"
 ```
 
-`--confirm-processes-stopped` 是调用者的事实确认，不能为绕过检查而填写。
-使用既有启动器重启及验证加载的步骤由外层执行，不属于文件事务工具。
+两个回调都按参数列表执行。`--restore-command` 必须放在最后，
+会接收后续所有参数。提供切换命令时，预检失败不会调用切换或回退。
+一旦尝试切换，即使切换失败、启动器异常退出或输出中断，脚本仍尝试回退。
+省略切换命令表示外部调用者已负责切换，此时预检失败也会尝试回退。
 
-结束或到期时恢复磁盘文件；此操作不要求伪造进程已停止的确认：
+| 退出码 | 含义 |
+| --- | --- |
+| 0 | 观察到就绪，监督结束，磁盘回退成功。仍需核实进程状态。 |
+| 1 | 预检、切换或观察失败，或结束时仍未收到就绪记录。 |
+| 2 | 命令行参数无效，或回退未成功。若已切换，请立即检查事务状态。 |
+
+监督只识别约定格式的 `READY`、`ARRIVED` 和 `EXPIRED` 记录。
+启动器启动不等于应用加载成功，`READY` 也不证明记录来自预期进程。
+单次回调超时为 15 秒，观察结束后的回退和失败重试可能另需时间。
+
+## 手动恢复与状态复核
+
+需要单独恢复时运行以下命令。恢复磁盘文件无需确认进程已停止。
 
 ```sh
 python3 tools/notification_files.py restore --state "$STATE"

@@ -7,9 +7,11 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import signal
 import stat
 import subprocess
+import sys
 import time
 
 UTC = timezone.utc
@@ -20,7 +22,27 @@ LINE = re.compile(
 
 def emit(event, **fields):
     detail = ''.join(f' {key}={value}' for key, value in fields.items())
+    # A stalled pipe must not keep the candidate in place indefinitely.
+    # Each whitelisted metadata line is shorter than Linux PIPE_BUF.
+    try:
+        fd = sys.stdout.fileno()
+    except (AttributeError, OSError):
+        fd = None  # In-memory output, e.g. a test stream.
+    if fd is not None and stat.S_ISFIFO(os.fstat(fd).st_mode):
+        poller = select.poll()
+        poller.register(fd, select.POLLOUT)
+        events = poller.poll(100)
+        if not events or not events[0][1] & select.POLLOUT:
+            raise BlockingIOError('output_pipe_stalled')
     print(event + detail, flush=True)
+
+def report_cleanup(event, **fields):
+    """A closed output stream must never prevent a disk rollback."""
+    try:
+        emit(event, **fields)
+    except (OSError, ValueError):
+        pass
+
 
 @dataclass(frozen=True)
 class Metadata:
@@ -69,7 +91,10 @@ def utc_text(value):
     return value.isoformat(timespec='milliseconds').replace('+00:00', 'Z')
 
 def open_private_empty_log(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    # Reject a FIFO even when no writer is present. The observation timer
+    # starts only after this check.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
+    fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
         if (
@@ -88,29 +113,33 @@ class StopRequested(Exception):
     pass
 
 def stop(signum, _frame):
-    emit('STOP_REQUESTED', signal=signum)
-    raise StopRequested()
+    raise StopRequested(signum)
 
 def supervise(args):
     """The external restore command is idempotent and restores files only."""
     fd = None
     restored = False
+    # An external caller may already have applied the diagnostic when no
+    # apply command was supplied. Managed apply owns rollback from its start.
+    rollback_needed = bool(args.restore_command) and not args.apply_command
+    ready = None
     old_handlers = {}
     status = 0
 
     def restore(reason):
         nonlocal restored
-        if restored:
+        if not rollback_needed or restored:
             return
-        emit('RESTORE_DISK_BEGIN', reason=reason, runtime_shutdown_pending=1)
+        report_cleanup('RESTORE_DISK_BEGIN', reason=reason,
+                       runtime_shutdown_pending=1)
         result = subprocess.run(
             args.restore_command, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=15, check=False,
         )
         restored = result.returncode == 0
-        emit('RESTORE_DISK_RESULT', returncode=result.returncode,
-             runtime_shutdown_pending=1)
+        report_cleanup('RESTORE_DISK_RESULT', returncode=result.returncode,
+                       runtime_shutdown_pending=1)
         if not restored:
             raise RuntimeError('restore_callback_failed')
 
@@ -135,6 +164,8 @@ def supervise(args):
         hard_stop = time.monotonic() + 330
         if args.apply_command:
             emit('APPLY_DISK_BEGIN', runtime_shutdown_pending=1)
+            # A failed or interrupted apply may have replaced the file.
+            rollback_needed = True
             applied = subprocess.run(
                 args.apply_command, stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -150,7 +181,6 @@ def supervise(args):
         )
         emit('LAUNCH_REQUESTED', launcher_pid=launcher.pid, app_verified=0,
              observation_limit_utc=utc_text(start_utc + timedelta(seconds=330)))
-        ready = None
         deadline_mono = hard_stop
         expired = False
         buffer = b''
@@ -186,7 +216,8 @@ def supervise(args):
                         remaining = (
                             deadline - datetime.now(UTC)
                         ).total_seconds()
-                        deadline_mono = time.monotonic() + max(0, remaining)
+                        duration = min(300, max(0, remaining))
+                        deadline_mono = time.monotonic() + duration
                         emit(
                             'METADATA_READY',
                             start_utc=utc_text(ready.timestamp),
@@ -212,18 +243,31 @@ def supervise(args):
                 emit('LAUNCHER_EXIT', returncode=launcher.returncode,
                      app_state_unknown=1)
                 launcher_exit_reported = True
+                if launcher.returncode and ready is None:
+                    break
             time.sleep(.1)
+        if ready is None:
+            status = 1
         emit(
             'HOST_OBSERVATION_ENDED', ready_seen=int(ready is not None),
             component_expiry_observed=int(expired), runtime_shutdown_pending=1,
         )
-        restore('component_expired' if expired else 'host_deadline')
-    except StopRequested:
-        emit('HOST_OBSERVATION_STOPPED', runtime_shutdown_pending=1,
-             component_stops_only_at_own_deadline_or_normal_exit=1)
+        if ready is None and launcher_exit_reported and launcher.returncode:
+            restore('launcher_failure')
+        else:
+            restore('component_expired' if expired else 'host_deadline')
+    except StopRequested as stop_request:
+        if stop_request.args:
+            report_cleanup('STOP_REQUESTED', signal=stop_request.args[0])
+        report_cleanup(
+            'HOST_OBSERVATION_STOPPED', runtime_shutdown_pending=1,
+            component_stops_only_at_own_deadline_or_normal_exit=1,
+        )
+        if ready is None:
+            status = 1
     except Exception as error:
-        emit('SUPERVISOR_ERROR', error_type=type(error).__name__,
-             runtime_shutdown_pending=1)
+        report_cleanup('SUPERVISOR_ERROR', error_type=type(error).__name__,
+                       runtime_shutdown_pending=1)
         status = 1
     finally:
         # Do not let another normal stop signal interrupt the bounded rollback.
@@ -232,8 +276,9 @@ def supervise(args):
         try:
             restore('finally')
         except Exception as error:
-            emit('RESTORE_DISK_FAILED', error_type=type(error).__name__,
-                 runtime_shutdown_pending=1)
+            report_cleanup('RESTORE_DISK_FAILED',
+                           error_type=type(error).__name__,
+                           runtime_shutdown_pending=1)
             status = 2
         if fd is not None:
             os.close(fd)
@@ -270,6 +315,8 @@ def main():
     args.log = args.log.expanduser().absolute()
     if args.restore_command[:1] == ['--']:
         args.restore_command = args.restore_command[1:]
+    if not args.restore_command or not args.restore_command[0]:
+        parser.error('--restore-command requires an executable')
     raise SystemExit(supervise(args))
 
 if __name__ == '__main__':
