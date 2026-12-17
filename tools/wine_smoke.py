@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import resource
 import shutil
 import subprocess
 import sys
@@ -251,17 +252,7 @@ def inner():
             xvfb.wait(5)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--xvfb", default=shutil.which("Xvfb"))
-    parser.add_argument("--preview-camera", type=Path, metavar="QCAP",
-                        help="only preview /dev/video0 with a built qcap.so")
-    parser.add_argument("--desktop-only", action="store_true")
-    args = parser.parse_args()
-    if args.preview_camera and args.desktop_only:
-        parser.error("choose one test mode")
-    if not args.xvfb:
-        parser.error("install Xvfb or specify --xvfb")
+def paired_bindings():
     builder = module("source_build", ROOT /
                      "modules/clipboard/riched20/source_build.py")
     require(execute(["wine", "--version"]) == "wine-11.23",
@@ -275,6 +266,24 @@ def main():
     pairs = modules["clipboard"]["bindings"][0]["sha256_pairs"]
     require(pairs.get(manager.digest(rich_source)) == manager.digest(dll),
             "unsupported RichEdit input/output pair")
+    return ["--ro-bind", str(server), "/usr/bin/wineserver",
+            "--ro-bind", str(dll), "/mnt/riched20.dll"]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--xvfb", default=shutil.which("Xvfb"))
+    parser.add_argument("--preview-camera", type=Path, metavar="QCAP",
+                        help="only preview /dev/video0 with a built qcap.so")
+    parser.add_argument("--desktop-only", action="store_true",
+                        help="test only the desktop on the unmodified runtime")
+    args = parser.parse_args()
+    if args.preview_camera and args.desktop_only:
+        parser.error("choose one test mode")
+    if not args.xvfb:
+        parser.error("install Xvfb or specify --xvfb")
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    bindings = [] if args.desktop_only else paired_bindings()
     env = dict(PATH="/usr/bin:/bin", HOME=str(LAB),
                LANG="C.UTF-8", LC_ALL="C.UTF-8", NO_AT_BRIDGE="1",
                XDG_RUNTIME_DIR="/tmp/lab-run", DISPLAY=DISPLAY,
@@ -293,8 +302,7 @@ def main():
            "--ro-bind", str(ROOT / "modules"), "/mnt/modules",
            "--ro-bind", str(ROOT / "tests"), "/mnt/tests",
            "--ro-bind", str(Path(args.xvfb).resolve()), "/mnt/Xvfb",
-           "--ro-bind", str(server), "/usr/bin/wineserver",
-           "--ro-bind", str(dll), "/mnt/riched20.dll",
+           *bindings,
            "--tmpfs", "/home", "--tmpfs", "/run", "--tmpfs", "/tmp",
            "--dir", "/tmp/.X11-unix", "--dir", "/tmp/lab-run",
            "--tmpfs", "/var/lib/xkb",
@@ -303,8 +311,6 @@ def main():
     if args.desktop_only:
         env["WECOM_LAB_DESKTOP_ONLY"] = "1"
     if args.preview_camera:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
         cam = args.preview_camera.resolve(strict=True)
         require(cam.name == "qcap.so", "specify the built qcap.so")
         check = module("cam", ROOT / "modules/camera/launch-existing.py")

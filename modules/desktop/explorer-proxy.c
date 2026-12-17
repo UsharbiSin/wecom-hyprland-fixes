@@ -87,22 +87,19 @@ static int fallback(const WCHAR *args) {
   CloseHandle(process.hThread);
   DWORD status = 0;
   if (!_wcsnicmp(args, L"/desktop", 8)) {
-    /* Wine closes its desktop after the last client exits. Keeping this
-       proxy alive until the desktop exits would make it that last client. */
-    /* User32's message-pumping wait signals the proxy's own idle event
-       before Wine has a desktop. Wine's non-pumping wait avoids the race. */
-    typedef DWORD(WINAPI *wait_idle_fn)(HANDLE, DWORD, BOOL);
-    HMODULE win32u = LoadLibraryExW(L"win32u.dll", NULL,
-                                    LOAD_LIBRARY_SEARCH_SYSTEM32);
-    wait_idle_fn wait_idle = win32u ? (wait_idle_fn)(void *)
-        GetProcAddress(win32u, "NtUserWaitForInputIdle") : NULL;
-    if (!wait_idle ||
-        wait_idle(process.hProcess, 10000, TRUE) == WAIT_FAILED)
-      WaitForSingleObject(process.hProcess, 10000);
-    if (win32u)
-      FreeLibrary(win32u);
-    if (WaitForSingleObject(process.hProcess, 0) == WAIT_OBJECT_0)
-      GetExitCodeProcess(process.hProcess, &status);
+    /* Wait for the shell window, not for its process to exit. A message
+       wait would signal this proxy's own idle event before Wine is ready.
+       Keeping the proxy alive forever also prevents desktop shutdown. */
+    ULONGLONG started = GetTickCount64();
+    while (!GetShellWindow() && GetTickCount64() - started < 10000) {
+      DWORD state = WaitForSingleObject(process.hProcess, 25);
+      if (state == WAIT_TIMEOUT)
+        continue;
+      if (state != WAIT_OBJECT_0 ||
+          !GetExitCodeProcess(process.hProcess, &status))
+        status = 1;
+      break;
+    }
   }
   CloseHandle(process.hProcess);
   return (int)status;
