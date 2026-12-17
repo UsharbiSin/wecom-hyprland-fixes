@@ -15,7 +15,7 @@ for arch in i686 x86_64; do
     -municode -mwindows explorer-proxy.c \
     -o "$WECOM_BUILD_DIR/explorer-proxy-$bits.exe"
 done
-cp thunar-bridge.py "$WECOM_BUILD_DIR/"
+cp thunar-bridge.py launch-existing.py "$WECOM_BUILD_DIR/"
 cp bin/xdg-open "$WECOM_BUILD_DIR/bin/"
 chmod +x "$WECOM_BUILD_DIR/bin/xdg-open"
 printf '%s\n' '已构建 32/64 位目录转接器；未修改 MIME 默认程序。'

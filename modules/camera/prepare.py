@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""只从校验过的 Wine 11.17 源码生成独立 qcap 构建输入。"""
+"""只从校验过的 V4L2 源码生成独立 qcap 构建输入。"""
 
 import argparse
 import hashlib
@@ -18,7 +18,7 @@ def prepare(source, output):
     for name, expected in SOURCES.items():
         data = (source / "dlls" / "qcap" / name).read_bytes()
         if hashlib.sha256(data).hexdigest() != expected:
-            raise ValueError(f"{name} 不是支持的 Wine 11.17 原始源码")
+            raise ValueError(f"{name} 不匹配已验证的 V4L2 源码指纹")
         contents[name] = data.decode()
     code = contents["v4l.c"]
     marker = "    mt32->formattype           = mt->formattype;"
@@ -54,7 +54,7 @@ def main():
         prepare(source, output)
     except (OSError, ValueError) as error:
         parser.exit(1, f"准备失败：{error}\n")
-    print("Wine 11.17 源码校验完成，已在构建目录生成补丁。")
+    print("V4L2 源码校验完成，已在构建目录生成补丁。")
 
 
 if __name__ == "__main__":

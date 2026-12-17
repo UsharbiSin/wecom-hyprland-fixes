@@ -51,6 +51,16 @@ def parse_record(stream):
     return path if path.is_dir() else False
 
 
+def notify_ready():
+    value = os.environ.pop("WECOM_THUNAR_READY_FD", "")
+    if value:
+        fd = int(value)
+        try:
+            os.write(fd, b"ready\n")
+        finally:
+            os.close(fd)
+
+
 def main():
     value = os.environ.get("WECOM_THUNAR_QUEUE", "")
     path = Path(value)
@@ -67,9 +77,11 @@ def main():
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
+            notify_ready()
             return
         # 不重放上次会话的私人目录请求。
         stream.seek(0, os.SEEK_END)
+        notify_ready()
         while True:
             if os.fstat(stream.fileno()).st_size > MAX_QUEUE + MAX_RECORD:
                 raise ValueError("目录队列过大，请关闭企业微信后清理队列")
