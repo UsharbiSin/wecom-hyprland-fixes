@@ -13,12 +13,39 @@ import subprocess
 import sys
 
 
-COMDLG_HASHES = {
+COMDLG_1122 = {
     "i386-windows":
         "406b934a9bab71f7a8cfb27d6cea701d8a79da297fbfa1d87af54b8466293b23",
     "x86_64-windows":
         "11ac4180f6332044daf116a5e3e80e4c9947d46f5ab83d500bd86f17520d7f54",
 }
+
+
+# Both filedlgbrowser.h and commdlg.h match 11.22. The new MRU code
+# changes filedlg.c, so the two complete DLL pairs remain distinct.
+COMMON_DIALOG_SETS = {
+    "wine-11.22-1": COMDLG_1122,
+    "wine-11.23-1": {
+        "i386-windows":
+          "14be0f95b85c042cdc0e3c8b8f5eba29c169009050f035cbe6f63e47c07d4405",
+        "x86_64-windows":
+          "1fb3bd54b55ea0b71e8aee2662d12c2876c3661440a229b32b879fbde6d22f72",
+    },
+}
+
+
+def verify_dialog_set(root, profile_name, record, digest):
+    approved = COMMON_DIALOG_SETS.get(profile_name)
+    registered = record.get("common_dialog_sets")
+    if registered is None and record.get("wine_version") == "11.22":
+        registered = {"wine-11.22-1": COMDLG_1122}
+    if (not approved or not isinstance(registered, dict) or
+            registered.get(profile_name) != approved):
+        raise ValueError("没有该 Wine 版本的文件选择器验证记录，保留原窗口")
+    for arch, expected in approved.items():
+        library = root / "usr/lib/wine" / arch / "comdlg32.dll"
+        if digest(library) != expected:
+            raise ValueError("文件选择组件已改变，保留原窗口")
 
 
 def windows_to_local(value, prefix):
@@ -79,12 +106,17 @@ def guard_command(args):
         return original + ["--test-exe", args.test_exe], environment
     installed = Path(__file__).with_name("installed.json")
     record = json.loads(installed.read_text())
+    if record.get("schema") != 1 or not isinstance(record.get("files"), dict):
+        raise ValueError("文件选择桥接的安装记录无效")
     if args.guard.resolve() != Path(__file__).with_name("guard.exe").resolve():
         raise ValueError("正式运行只能使用已安装的文件选择桥接")
     for name, expected in record["files"].items():
         if name not in ("guard.exe", "bridge.py"):
             raise ValueError("文件选择桥接的安装记录无效")
-        data = installed.with_name(name).read_bytes()
+        component = installed.with_name(name)
+        if component.is_symlink() or not component.is_file():
+            raise ValueError("文件选择桥接文件必须是常规文件")
+        data = component.read_bytes()
         actual = hashlib.sha256(data).hexdigest()
         if actual != expected:
             raise ValueError("文件选择桥接文件已改变，请重新验证")
@@ -112,12 +144,7 @@ def guard_command(args):
         command = runtime.command_for(profile, original)
         environment.update(WINELOADER="/usr/bin/wine",
                            WINESERVER="/usr/bin/wineserver")
-    if profile_name != "wine-11.22-1":
-        raise ValueError("文件选择桥接尚未验证此 Wine 版本，保留原窗口")
-    for arch, expected in COMDLG_HASHES.items():
-        library = root / "usr/lib/wine" / arch / "comdlg32.dll"
-        if runtime.digest(library) != expected:
-            raise ValueError("文件选择组件已改变，保留原窗口")
+    verify_dialog_set(root, profile_name, record, runtime.digest)
     return command, environment
 
 

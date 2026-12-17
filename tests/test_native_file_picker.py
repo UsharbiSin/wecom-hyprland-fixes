@@ -1,5 +1,9 @@
 """Check the GTK bridge's path boundary without launching Wine or GTK."""
 import importlib.util
+import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -12,6 +16,74 @@ SPEC = importlib.util.spec_from_file_location(
     "native_file_picker_bridge", ROOT / "modules/native-file-picker/bridge.py")
 bridge = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bridge)
+
+
+class DialogVersionTests(unittest.TestCase):
+    def setUp(self):
+        self.pairs = bridge.COMMON_DIALOG_SETS
+        self.record = {"common_dialog_sets": self.pairs}
+
+    def verify(self, name, pair, record=None):
+        return bridge.verify_dialog_set(
+            Path("/test"), name, self.record if record is None else record,
+            lambda path: pair[path.parent.name])
+
+    def test_installer_upgrade_keeps_backup_and_previous_files(self):
+        src = ROOT / 'modules/native-file-picker'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'guard.exe').write_bytes(b'fixture')
+            (root / 'user.reg').touch()
+            shutil.copy2(src / 'bridge.py', root)
+            launcher = root / 'my launcher'
+            launcher.write_text(
+                '#!/bin/sh\nset -eu\n'
+                'app_dir="$WINEPREFIX/drive_c/Program Files (x86)/WXWork"\n')
+            backups = []
+            for idx in (1, 2):
+                before = launcher.read_bytes()
+                dst = root / f'new {idx}'
+                cmd = [
+                    sys.executable, str(src / 'install-existing.py'),
+                    '--prefix', str(root), '--destination', str(dst),
+                    '--launcher', str(launcher), '--build', str(root),
+                ]
+                if idx == 2:
+                    cmd.append('--update')
+                result = subprocess.check_output(cmd, text=True)
+                backups.append(Path(json.loads(result)['backup']))
+                self.assertEqual(backups[-1].read_bytes(), before)
+                self.assertIn(str(dst), launcher.read_text())
+                record = json.loads((dst / 'installed.json').read_text())
+                self.assertEqual(record['common_dialog_sets'], self.pairs)
+                self.assertEqual(launcher.read_text().count('BEGIN WECOM'), 1)
+            self.assertNotEqual(*backups)
+            self.assertTrue((root / 'new 1/guard.exe').is_file())
+
+    def test_only_approved_pairs(self):
+        self.assertEqual(set(self.pairs), {"wine-11.22-1", "wine-11.23-1"})
+        for name, pair in self.pairs.items():
+            self.verify(name, pair)
+            self.assertEqual(set(pair), {"x86_64-windows", "i386-windows"})
+            for arch in pair:
+                bad = dict(pair)
+                bad[arch] = "a" * 64
+                with self.assertRaises(ValueError):
+                    self.verify(name, bad)
+                with self.assertRaises(ValueError):
+                    self.verify(name, bad, {"common_dialog_sets": {name: bad}})
+                other = next(v for k, v in self.pairs.items() if k != name)
+                with self.assertRaises(ValueError):
+                    self.verify(name, {**pair, arch: other[arch]})
+
+    def test_legacy_install_and_bad_profiles(self):
+        old = {"wine_version": "11.22"}
+        self.verify("wine-11.22-1", bridge.COMDLG_1122, old)
+        for invalid in (old, {}, {"common_dialog_sets": []}):
+            with self.assertRaises(ValueError):
+                self.verify("wine-11.23-1", self.pairs["wine-11.23-1"], invalid)
+        with self.assertRaises(ValueError):
+            self.verify("wine-11.24-1", bridge.COMDLG_1122)
 
 
 class NativeFilePickerPathsTests(unittest.TestCase):

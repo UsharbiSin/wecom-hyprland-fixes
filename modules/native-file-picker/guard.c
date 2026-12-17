@@ -1,5 +1,5 @@
-/* External Wine 11.22 common-dialog bridge. Never injects executable code.
- * Layout constants are verified against Wine 11.22 filedlgbrowser.h and
+/* Wine 11.22/11.23 common-dialog bridge. Uses external window APIs.
+ * Layout constants were checked against both versions of filedlgbrowser.h and
  * OPENFILENAME; the supervisor must also verify the installed DLL hashes.
  * Protocol: JSON events on stdout, ASCII commands on stdin. Both must be pipes.
  */
