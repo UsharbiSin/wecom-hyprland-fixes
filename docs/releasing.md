@@ -16,12 +16,16 @@
   增加有限元数据兼容、旧入口首次升级处理和 Fcitx 重启后的 XIM 重连修复。
 - `v0.4.0`：新增现有受管启动器的 GTK 文件选择桥接与完整 Wine 运行环境
   选择，图片剪贴板和文档输入桥增加 Wine 11.22 配置。
+- `v0.5.0` 增加工作台输入桥 v3、XIM 并发重连与 libx11 1.8.14-1 支持，
+  修复搜索结果窗焦点，并加入限时通知诊断工具。
+  新的兼容范围和工具按次版本发布，详见[变更记录](../CHANGELOG.md)。
 
 Wine 版本按模块分别判断，例如摄像头补丁限定 11.17，
 图片剪贴板和 `docs-ime` 支持已核验的 11.18–11.22 构建。
 GTK 文件选择桥接仅支持已核验 Wine 11.22，并依赖现有运行环境部署层。
 v0.4.0 的 XIM 重连模块限定 Arch libX11 1.8.13-2。
-主线新增的 1.8.14-1 配置见 [XIM 重连](../modules/xim-reconnect/README.md)。
+v0.5.0 的两组配置见 [XIM 重连](../modules/xim-reconnect/README.md)。
+Wine 11.23 的 XIM 验证不会使依赖 Wine 私有接口的其他模块自动获得支持。
 准确范围见各版本源码内的功能文档及 `modules/<模块>/` 下的兼容配置。
 
 ## 准备标签
@@ -29,22 +33,28 @@ v0.4.0 的 XIM 重连模块限定 Arch libX11 1.8.13-2。
 1. 在功能分支完成修改、测试和文档，通过 PR 合并进 `main`。
 2. 在 `CHANGELOG.md` 添加 `## v版本号 (YYYY-MM-DD)` 章节，
    写明变化、验证范围、升级限制，并在发版前随 PR 合并。
-3. 确认目标提交的质量检查成功，再对 `origin/main` 创建签名注释标签。
-   示例中的 `v0.3.0` 必须替换为尚未使用的目标版本。
+3. 确认目标 PR 已合并，且目标主线提交的质量检查成功。
+   选择未使用的新标签，确认本地和远端均无同名标签，再对该提交创建 GPG 签名注释标签。
+
+下面的命令从远端主线取出待发布提交。运行前请保存本地工作，
+把环境变量 `TAG` 设为与变更章节对应的新版本号。最后一条命令会触发正式发布。
 
 ```sh
-git fetch origin main --tags
+set -eu
+: "${TAG:?请先设置待发布的新版本号}"
+git fetch origin main
 git switch --detach origin/main
 python3 tools/check.py
-python3 tools/release-notes.py --tag=v0.3.0 --output=/tmp/release-notes.md
-git tag -s v0.3.0 origin/main -m 'v0.3.0'
-git push origin v0.3.0
+python3 tools/release-notes.py --tag="$TAG" --output=/tmp/release-notes.md
+git tag -s "$TAG" HEAD -m "$TAG"
+git verify-tag "$TAG"
+git push origin "refs/tags/$TAG"
 ```
 
 发布后不移动、不删除、不复用标签；需要修正代码时发布下一个版本。
 不要一次推送所有本地标签。
 
-### 本次维护者指定的 v0.2.0 重发例外
+### 历史例外：维护者指定的 v0.2.0 重发
 
 2026-10-10，维护者明确要求将文档输入修复纳入 `v0.2.0`，替换旧发布。
 旧标签指向 `c7f46db7906602238ea856c95425e5e29a9aeed3`；
@@ -74,7 +84,7 @@ git verify-tag v0.2.0
 `gh release create --verify-tag` 本身只确认远端标签存在，不验证签名。
 
 GitHub 分支规则中的签名要求约束提交，不替代发版标签验证。
-上述步骤只用于发布签名标签；不会增加 PR 提交签名检查或本地 GPG 验证。
+自动发布工作流使用 GitHub 返回的验证结果。推送前可在本机用 GPG 核实签名。
 
 工作流使用 GitHub 内置令牌和 `contents: write` 权限创建 Release，
 无需额外 `RELEASE_TOKEN`。只使用固定提交的官方 checkout action。
@@ -85,7 +95,14 @@ GitHub 分支规则中的签名要求约束提交，不替代发版标签验证�
 
 发布说明先放入当前版本的变更章节，再附 GitHub 按 PR 标签生成的分类记录。
 分类沿用其他项目的中文模板，并加入 `*` 兜底，避免遗漏未分类的 PR。
-发布完成后核对版本、标签提交、说明和 ZIP / tar.gz 源码链接。
+发布完成后，核对版本、标签提交、说明和 ZIP / tar.gz 源码链接。
+在仍检出该标签对应提交的目录中，可复用仓库脚本检查远端签名和目标。
+
+```sh
+python3 tools/verify-release-tag.py \
+  --repo UsharbiSin/wecom-hyprland-fixes --tag "$TAG"
+gh release view "$TAG" --repo UsharbiSin/wecom-hyprland-fixes
+```
 
 `v0.1.0` 是自动工作流加入前的历史提交，补建 Release 时由维护者明确
 指定已有标签并提供历史版本说明；从包含工作流的 `v0.2.0` 起自动发布。

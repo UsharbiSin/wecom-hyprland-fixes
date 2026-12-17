@@ -59,12 +59,20 @@ flowchart LR
 ```bash
 prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build docs --prefix "$prefix"
+./wecom-fix install docs --prefix "$prefix" --dry-run
+```
+
+确认预检结果后，保存草稿，正常退出这个前缀内的企业微信及全部 Wine 子进程。
+首次安装可直接执行下列命令。已安装旧版时先按[回滚说明](../usage/rollback.md)移除旧模块。
+
+```bash
 ./wecom-fix install docs --prefix "$prefix"
+./wecom-fix doctor --prefix "$prefix"
 ./wecom-fix launch --prefix "$prefix"
 ```
 
-退出该 Wine 环境中的旧企业微信及文档进程后再使用统一入口启动。
-已运行的进程不会因安装文件而自动重新加载 DLL。
+已运行的进程不会自动重新加载 DLL。如果页面已能打开，但选中的中文字没有进入输入框，
+请检查[工作台与文档输入桥](docs-ime.md)。
 
 单独构建脚本也可使用，产物只写入指定目录：
 
@@ -108,12 +116,14 @@ python3 modules/docs/patch-libcef.py \
 
 ## 回滚与限制
 
+正常退出该前缀的 Wine 进程后再移除模块。
+
 ```bash
 ./wecom-fix remove docs --prefix "$prefix"
 ```
 
-移除后退出并重启企业微信，使新进程恢复读取原 DLL。
-注册表的恢复方式和冲突处理见[安装说明](../usage/install.md)。
+移除后重开企业微信，使新进程恢复读取原 DLL。
+注册表的恢复方式和冲突处理见[回滚说明](../usage/rollback.md)。
 如果自行运行过单独补丁脚本，删除它生成的私有文件即可；
 不要删除企业微信安装目录中的原版 DLL。
 

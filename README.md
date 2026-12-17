@@ -1,8 +1,11 @@
 # 企业微信 Wine / Hyprland 修复工具集
 
-用于解决 Windows 企业微信在 Linux Wine / Hyprland 环境中的
-窗口显示、文档白屏与中文输入、会议、摄像头、屏幕共享和图片粘贴问题。
-各功能独立构建和安装，通过统一入口启动、检查和回滚。
+为在 Linux 上使用 Wine 运行 Windows 版企业微信的用户提供分项修复。
+可以按问题选择窗口、中文输入、文档、会议或剪贴板模块。
+仓库提供源码和操作说明，需要已有可运行的企业微信专用前缀。
+
+**v0.5.0** 增加工作台中文输入和搜索弹窗修复，扩展 XIM 重连支持，
+并提供限时通知诊断工具。已有部署请先看[升级说明][upgrade]和[变更记录][changes]。
 
 ## 目录
 
@@ -17,22 +20,28 @@
 | 项目 | 验证范围 |
 | --- | --- |
 | 系统 | Arch Linux |
-| 桌面 | Hyprland 0.56.2；GTK 文件选择器另验 0.57，均为 XWayland |
+| 桌面 | Hyprland 0.56.2 和 0.57 系列，按功能分别在 XWayland 下验证 |
 | 企业微信 | Windows 版 5.0.11.6018 |
 | 内置会议 | 3.26.511.637 |
-| Wine | clipboard 11.18–11.22；docs-ime 11.18–11.22；camera 11.17 |
+| Wine | `clipboard` 和 `docs-ime` 已核验 11.18–11.22，`camera` 限 11.17 |
+| XIM 重连 | Arch libx11 1.8.13-2、1.8.14-1，按系统库哈希选择源码 |
 | 前缀 | 已安装企业微信的独立 Wine 前缀 |
 
-脚本不包含企业微信安装器，需要已有可运行的企业微信安装。
-不同版本和发行版的组件可能不同，具体兼容范围以各模块的组件校验为准。
-有限元数据兼容见[图片剪贴板说明][clipboard]；不能强行跳过检查。
+各模块独立核对所需组件。Wine 11.23 下有 [XIM 重连验证记录][xim-test]，
+仓库中的 `docs-ime`、`clipboard` 和 GTK 文件选择桥接没有新增 11.23 配置。
+剪贴板的有限元数据兼容范围见[图片剪贴板说明][clipboard]。
 
 ## 功能说明
 
+**工作台输入异常时，先看候选框。** 只出现字母、没有候选，先确认文字框有焦点，
+切到中文模式。若问题出现在 Fcitx5 重启后，查 [XIM 重连][xim-reconnect]。
+候选正常但选中的字没有进入网页，查[输入桥][docs-ime]。
+如果消失的是企业微信搜索结果面板，查[窗口规则][display]。
+
 | 模块 | 解决的问题 | 详细说明 |
 | --- | --- | --- |
-| `display` | 装饰黑框、菜单输入、96 DPI 会议控件 | [窗口与 DPI][display] |
-| `desktop` | 用 Thunar 打开文件夹、办公文件和链接转接 | [桌面集成][desktop] |
+| `display` | 搜索结果闪退、装饰黑框、菜单输入、96 DPI 会议控件 | [窗口与 DPI][display] |
+| `desktop` | Thunar、办公文件和链接转接，当前安装受限 | [桌面集成][desktop] |
 | `docs` | 共享文档白屏、文档宿主 DPI 不一致 | [文档修复][documents] |
 | `docs-ime` | 工作台审批备注、共享文档中文输入及文档候选定位 | [中文输入][docs-ime] |
 | `xim-reconnect` | Fcitx 重启后工作台、聊天只出字母，无中文候选 | [输入法重连][xim-reconnect] |
@@ -41,16 +50,24 @@
 | `screencast` | 内置会议读取不到完整 Wayland 桌面 | [屏幕共享][screencast] |
 | `clipboard` | 双向图片粘贴、避免干扰 WPS 富格式 | [图片剪贴板][clipboard] |
 | `copyq` | 企业微信新图片历史缺少缩略图 | [CopyQ 历史预览][copyq] |
-| `native-file-picker` | 聊天与审批附件改用 GTK 文件选择窗口 | [GTK 文件选择][picker] |
 
-没有默认安装全部功能的命令。请按问题选择模块，
-特别是 `camera` 仅适用于已核验的 Wine 11.17 组件。
-`native-file-picker` 使用已有受管启动器的独立安装流程，
-仅支持已验证的 Wine 11.22 运行环境，尚未接入 `wecom-fix install`。
+`./wecom-fix list` 列出上表 10 个模块。`copyq` 是用户桌面规则，
+无需 Wine 前缀。`desktop` 缺少三个 Explorer 绑定目标的哈希限制，
+当前管理器会在安装预检时停止。已有可用的桌面转接请先保留。
+
+### 已有启动器与独立工具
+
+| 需求 | 使用入口 | 适用条件 |
+| --- | --- | --- |
+| 使用 GTK 3 选择附件 | [native-file-picker][picker] | 受管启动器及 Wine 11.22 配置 |
+| 系统升级后继续使用成套的 Wine 环境 | [运行环境选择][runtime] | 已有完整运行环境和部署记录 |
+| 排查标准气泡通知是否到达 | [通知诊断][notify] | 旧版固定 Explorer 路径，需自备诊断组件 |
+
+这三项不通过 `wecom-fix install` 安装。通知诊断按需运行，不会随企微自动启用。
 
 ## 开始使用
 
-先阅读[安装手册][install]并准备对应依赖。
+先阅读[安装手册][install]并准备对应依赖。源码归档解压后可直接进入仓库目录。
 下面以文档白屏修复为例，前缀路径请换成自己的实际路径。
 
 ```sh
@@ -76,7 +93,7 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 ./wecom-fix remove docs --prefix "$WECOM_PREFIX"
 ```
 
-原有启动器不会被改写，文件补丁需通过 `wecom-fix launch` 加载。
+统一管理器保留原有启动器。通过管理器安装的文件绑定需用 `wecom-fix launch` 加载。
 Hyprland 规则、MIME 默认程序和微软运行库有独立的操作步骤。
 `copyq` 是用户桌面配置，无需构建或退出 Wine，
 直接运行 `./wecom-fix install copyq --dry-run` 查看安装计划。
@@ -85,17 +102,22 @@ Hyprland 规则、MIME 默认程序和微软运行库有独立的操作步骤。
 
 - [依赖、构建、安装与日常使用][install]
 - [回滚与旧方案迁移][rollback]
-- [版本升级与故障排查](docs/usage/upgrade.md)
+- [版本升级与故障排查][upgrade]
+- [Wine 升级后的运行环境选择][runtime]
 - [功能验证矩阵](docs/validation.md)
 - [模块工作方式](docs/architecture.md)
+- [使用说明目录](docs/usage/README.md)
+- [版本与发版流程](docs/releasing.md)
 
 ```mermaid
 flowchart LR
-    A[按问题选择模块] --> B[独立构建]
-    B --> C[检查版本和安装计划]
-    C --> D[安装并保存原值]
-    D --> E[统一入口启动]
-    D --> F[按模块回滚]
+    A[选择功能] --> B{使用哪个入口}
+    B -->|前缀模块| C[构建并预检]
+    C --> D[退出专用会话再安装]
+    D --> E[检查并从统一入口启动]
+    B -->|CopyQ| F[预览并安装桌面规则]
+    B -->|已有启动器| G[按功能页核对版本并接入]
+    B -->|通知诊断| H[核实旧版布局和回退条件]
 ```
 
 ## 验证与限制
@@ -119,6 +141,8 @@ flowchart LR
 Arch Wine `11.22-1` 的源码、包与构建核验见
 [Wine 11.22 记录](docs/features/docs-ime-wine22.md)。
 2026-12-07 已在该运行环境的企业微信工作台审批备注中验证 Rime 中文输入。
+2026-12-17 的重连检查在真实企微中确认 XIM 焦点恢复，另用双进程测试窗口
+验证输入法重启前后均可选字上屏。真实审批单未写入测试内容。
 
 Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 屏幕共享不能自动排除会议自己的窗口，多显示器和不同缩放需单独测试。
@@ -136,6 +160,10 @@ Wine 11.18 不匹配旧摄像头补丁，脚本会拒绝混用内部 ABI。
 [legacy]: docs/features/clipboard-legacy.md
 [install]: docs/usage/install.md
 [rollback]: docs/usage/rollback.md
-
+[upgrade]: docs/usage/upgrade.md
+[runtime]: docs/usage/runtime-recovery.md
+[notify]: docs/notification-diagnostic.md
+[changes]: CHANGELOG.md
+[xim-test]: modules/xim-reconnect/validation-workbench.md
 [xim-reconnect]: modules/xim-reconnect/README.md
 [picker]: modules/native-file-picker/README.md

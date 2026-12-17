@@ -133,6 +133,19 @@ Wine 11.21-1 补丁副本的 SHA-256：
 699d4b09418db06544af8bb26cd828747d3ae084a0631828672aa38e4fe1d047
 ```
 
+Wine 11.22-1 原始 DLL 的 SHA-256
+
+```text
+8875827402da7abab8a22ae763836bf5bbcac3994ef3f3df2e99853e44a5bdb1
+```
+
+Wine 11.22-1 补丁副本的 SHA-256
+
+```text
+79b4d7304b36e4843155cbb8eea3eae475accc3ec1cba594f8eb012cd9e84244
+```
+
+以上配对见[安装清单](../../modules/clipboard/module.json)。
 构建器按原始文件的完整哈希选择版本，再检查关键指令和输出哈希。
 11.19 适配依据本机 DLL 的反汇编，以及与 11.18 完整粘贴函数的字节比对；
 回调偏移、相关导入和节布局一致，沿用同一份回调机器码。
@@ -245,8 +258,9 @@ Wine 11.20 的当前运行进程已映射 `0dc20f8b…` 补丁，系统和前缀
 在仓库根目录运行。把变量改为自己现有的企业微信专用 Wine 前缀：
 
 ```bash
-wecom_prefix="$HOME/.local/share/wecom-hyprland/prefix-dpi96-trial"
+wecom_prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build clipboard --prefix "$wecom_prefix"
+./wecom-fix install clipboard --prefix "$wecom_prefix" --dry-run
 ```
 
 构建不启动 Wine，不访问真实剪贴板，也不会自动下载软件。

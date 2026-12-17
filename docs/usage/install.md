@@ -19,38 +19,47 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 ./wecom-fix list
 ```
 
-验证环境为企业微信 `5.0.11.6018`、内置会议 `3.26.511.637`。
-Wine 历史修复基线为 `11.17`，图片剪贴板支持 `11.18/11.19` 已核验构建。
-共享文档中文输入模块支持已核验的
-`11.18-1/11.19-1/11.20-1/11.21-1/11.22-1` 完整组件组合。
-历史输入环境使用 Fcitx5 `5.1.23` 和 Rime。
-`11.18-1` 有完整评论草稿对照，`11.19-1` 已由用户复测确认文档输入恢复；
-11.20/11.21 的源码、组件与验证范围见
-[升级核验](../features/docs-ime-wine21.md)。
-11.22 的源码、包与离线核验及待验收范围见
-[Wine 11.22 记录](../features/docs-ime-wine22.md)。
-精确限制以各模块哈希为准；同名版本包重新编译也可能不同。
+已验证的应用基线为企业微信 `5.0.11.6018`、内置会议 `3.26.511.637`。
+`WECOM_PREFIX` 是下文示例使用的变量，命令需要显式传入 `--prefix`。
+`list` 只列出管理器认识的模块，不会检查当前机器能否安装。
+
+| 需求 | 选择与限制 |
+| --- | --- |
+| 搜索结果窗闪退 | 先检查 [Hyprland 规则][display]，只更新搜索规则时不必改 DPI |
+| 工作台或文档能选字，文字却没进输入框 | [docs-ime][ime] v3，Wine 11.18-1 至 11.22-1 |
+| 重启输入法后没有候选 | [xim-reconnect][xim]，Arch libx11 1.8.13-2 或 1.8.14-1 |
+| 图片双向粘贴 | [clipboard][clipboard]，Wine 11.18-1 至 11.22-1，按原件与补丁哈希配对 |
+| 摄像头枚举崩溃 | [camera][camera] 只接受核验过的 Wine 11.17 组件 |
+| 打开所在文件夹 | [desktop][desktop] 当前缺少目标哈希，见下方安装限制 |
+
+`docs-ime` 会核对系统 Wine、前缀 DLL 和企业微信程序，拒绝混用不同版本的组件。
+`xim-reconnect` 校验 libX11。Wine 11.23 下的[重连验证][xim-test]
+不扩展其他模块的 Wine 版本范围。更多界面验证见[验证矩阵](../validation.md)。
 
 ## 2. 准备依赖
 
 | 范围 | 构建或运行依赖 |
 | --- | --- |
-| 管理入口 | Python 3.11 以上、Wine、wineserver、bubblewrap |
+| 前缀模块 | Python 3.11 及以上、Wine、wineserver、bubblewrap |
 | display | i686 MinGW GCC；Hyprland Lua 配置接口 |
 | desktop | i686/x86_64 MinGW GCC、Python、Thunar、GIO |
 | docs | Python、对应企业微信原版 CEF DLL |
-| docs-ime | Python 3.11 以上、i686 MinGW GCC、Wine；运行需 fcitx5 |
+| docs-ime | Python 3.11 及以上、i686 MinGW GCC、Wine、Fcitx5 |
+| xim-reconnect | C 编译器、make、pkg-config、curl、tar、patch、sha256sum、X11 构建依赖 |
 | meeting | i686 MinGW GCC；按需准备微软官方 x86 VC++ 安装包 |
 | camera | Wine 11.17 匹配库/头文件、官方源码、GCC、V4L2 |
 | screencast | G++、pkg-config、libportal、PipeWire、X11 开发文件 |
 | clipboard | Python、binutils、GCC/G++、x86_64 MinGW G++ |
-| copyq | Python 3.11 以上、正在运行的 CopyQ；无需编译或 Wine 会话 |
+| copyq | Python 3.11 及以上、正在运行的 CopyQ，无需编译或 Wine 会话 |
 
 原生桌面共享还需要工作的 PipeWire、xdg-desktop-portal 和对应桌面后端。
 系统依赖需自行安装，无需为了使用其他模块降级整个系统的 Wine。
 摄像头旧模块在 `11.18` 下预期拒绝构建，见[版本升级](upgrade.md)。
 
 ## 3. 只构建需要的模块
+
+没有默认安装全部模块的命令。以下步骤以 `docs` 和 `clipboard` 为例，
+请只执行适合自己环境的模块命令。
 
 ```sh
 ./wecom-fix build docs --prefix "$WECOM_PREFIX"
@@ -64,19 +73,24 @@ Wine 历史修复基线为 `11.17`，图片剪贴板支持 `11.18/11.19` 已核�
 不依赖 `launch`。详情见 [CopyQ 历史预览](../features/copyq.md)。
 依赖不足或哈希不符会立即报错；不要删除检查来“继续安装”。
 
-没有默认的“安装全部”命令：摄像头与剪贴板的已核验 Wine 版本不同，
-办公默认程序还涉及个人偏好。一套环境应选择当前确实需要的模块。
-共享文档输入需要单独构建 `docs-ime`；该模块每次构建和启动前，
-还会校验系统 Wine、前缀 DLL 和相关程序，拒绝混用不同组件。
+`xim-reconnect` 会按系统库哈希选用源码，下载缺失的源码包并核对哈希。
+请保留同一次构建的 `libX11.so.6.4.0`、`build-profile.json` 和管理器生成的
+`build.json`。已有启动器的直接构建方式只生成前两项，详见[重连模块][xim]。
 
 ## 4. 查看计划并安装
 
 ```sh
 ./wecom-fix install docs --prefix "$WECOM_PREFIX" --dry-run
+./wecom-fix install clipboard --prefix "$WECOM_PREFIX" --dry-run
 ```
 
-计划会显示安装位置、注册表操作和新增兼容库。
-正常退出该前缀内全部企业微信、文档和会议进程，然后执行：
+预检核对构建清单、产物和目标组件，并显示计划。前缀占用和重复安装在正式安装时检查。
+已有同名模块时先按[回滚说明](rollback.md)处理旧版。安装前正常退出
+该前缀内的企业微信、文档和会议进程。
+
+> **`desktop` 安装限制**　当前三个 Explorer 绑定目标没有配置哈希限制。
+> 即使 32/64 位转接器均已编译，安装预检仍会提示“目标组件缺少哈希限制”。
+> 请保留已有转接方案。独立的 MIME 设置及其恢复见[桌面集成][desktop]。
 
 ```sh
 ./wecom-fix install docs --prefix "$WECOM_PREFIX"
@@ -94,10 +108,11 @@ Wine 历史修复基线为 `11.17`，图片剪贴板支持 `11.18/11.19` 已核�
 ./wecom-fix launch --prefix "$WECOM_PREFIX"
 ```
 
-统一入口同时加载所有已安装且通过校验的模块。
+统一入口逐项校验该前缀的安装记录。任何一项校验失败都会阻止这次启动。
+`doctor` 不会启动企业微信，也不会确认用户手动配置的 Hyprland 规则。
+未指定 `--prefix` 时，`doctor` 只检查用户级 CopyQ 规则。
 入口仅对当前进程树使用 XWayland，并保留输入法所需环境变量。
-全部 Wine 辅助进程和企业微信处于同一个文件视图；
-宿主 Thunar 桥接器由会话管理器管理生命周期。
+Wine 辅助进程和企业微信使用同一个文件视图，辅助进程随本次会话管理。
 
 先完成目标模块文档中的真实界面验收，再决定是否将桌面快捷方式的
 `Exec` 改为本仓库入口及绝对前缀路径。修改前备份原 `.desktop` 文件。
@@ -106,20 +121,34 @@ Wine 历史修复基线为 `11.17`，图片剪贴板支持 `11.18/11.19` 已核�
 不要同时使用旧入口和新入口打开同一前缀。
 已有外部 Wine 会话可能复用视图之外的 wineserver，故工具会拒绝混用。
 
-### 已有会话中的文档中文输入
+### 已有会话中的工作台与文档输入桥
 
-`docs-ime` 可在构建后附加到已有企业微信会话；这不启动第二份企业微信：
+`docs-ime` 可附加到已有企业微信会话。先确认会话与构建使用同一套 Wine 环境，
+并且没有正在运行的旧桥。若正在使用 v2，先看[切换步骤][ime]，保留旧版目录。
+`--verify-only` 只做组件校验，去掉它才会运行辅助程序。
 
 ```sh
 ./wecom-fix build docs-ime --prefix "$WECOM_PREFIX"
+python3 build/docs-ime/start.py --prefix "$WECOM_PREFIX" --verify-only
 python3 build/docs-ime/start.py --prefix "$WECOM_PREFIX"
 ```
 
-另开终端，用相同命令追加 `--stop` 可热停止转交。
+另开终端，重新设置 `WECOM_PREFIX`，再用上一条命令追加 `--stop` 可停止转交。
 此方式只附加辅助程序，管理器的正式安装和移除仍要求先退出 Wine 会话。
 替换桥接 DLL 后必须退出整个企业微信会话再启动，
 仅停止并再次启动辅助程序不能保证卸载旧 DLL。
 详细验收及限制见[文档中文输入](../features/docs-ime.md)。
+
+### 已有启动器和独立诊断
+
+- [XIM 重连][xim]也能单独接入已有启动器。两种方式选一种，升级后完整退出并重开企微。
+- [GTK 文件选择器][picker]另需 GTK 3、PyGObject、x64 MinGW GCC
+  及已核验的 Wine 11.22 运行环境，使用该模块的独立安装器。
+- [完整 Wine 运行环境选择](runtime-recovery.md)依赖部署时生成的清单和配套文件。
+- [标准气泡通知诊断][notify]仅适用于明确加载固定 Explorer 路径的旧版布局。
+  需另备已验证的诊断组件。请勿用它测试按哈希命名的启动器副本。
+
+最后三项不在 `wecom-fix list` 中，`doctor` 也不检查这些独立工具。
 
 ## 6. 可选的桌面配置
 
@@ -154,3 +183,13 @@ XDG 数据目录默认是 `~/.local/share`；摘要来自完整前缀路径。
 桌面模块的私有 `PATH` 同样不能使用含冒号的目录。
 中文及普通前缀目录中的空格不受此限制；状态目录来自 `XDG_DATA_HOME`。
 需要时将 XDG 数据目录设置为没有这些分隔符的独立路径，并保持启动时一致。
+
+[display]: ../features/display.md
+[desktop]: ../features/desktop.md
+[ime]: ../features/docs-ime.md
+[clipboard]: ../features/clipboard.md
+[camera]: ../features/camera.md
+[xim]: ../../modules/xim-reconnect/README.md
+[xim-test]: ../../modules/xim-reconnect/validation-workbench.md
+[picker]: ../../modules/native-file-picker/README.md
+[notify]: ../notification-diagnostic.md

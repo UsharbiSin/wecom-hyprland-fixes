@@ -2,6 +2,17 @@
 
 [返回首页](../../README.md) · [使用说明](../usage/README.md)
 
+## 当前安装限制
+
+**请先保留已能使用的桌面转接。** 在 v0.4.0 和 v0.5.0 中，
+`./wecom-fix list` 列出 `desktop`，转接器也可以编译。
+但[模块清单](../../modules/desktop/module.json)中三个 Explorer 目标均缺少
+[管理器](../../tools/manager.py)要求的哈希限制，安装和预检会在写入前停止，
+提示“目标组件缺少哈希限制”。重新编译或改用另一个前缀无法补齐清单。
+
+本文保留转接设计、历史验证和手动设置说明。请勿通过删改校验来安装。
+单独设置 MIME 默认程序不依赖转接器，也无法代替 Explorer 请求转接。
+
 ## 解决的问题
 
 企业微信“打开文件夹”通常调用 Wine 的
@@ -29,13 +40,15 @@ flowchart LR
 `/select,` 的文件路径转为所在目录；不会执行文件，也不会自动选中文件。
 本地盘符的目录支持中文和空格。网络共享及其他 Explorer 参数回退原程序。
 
-模块通过 Bubblewrap 将转接器只读绑定到三个 Explorer 入口。
-原始前缀文件保持原样；卸载或离开私有进程视图后，仍可读取原文件。
+设计上，Bubblewrap 会把转接器只读绑定到以下三个前缀入口。
+原始前缀文件保持原样。
 
-这三个绑定没有固定版本的补丁哈希，因为转接器是独立程序，
-不是按字节修改上游 Explorer。安装时记录每个目标的当前哈希，
-启动时再次检查；Wine 更新导致目标改变时需要重新核对并安装。
-它保证“目标没有在安装后变化”，不代表所有 Wine 版本都已兼容验证。
+- `drive_c/windows/explorer.exe`
+- `drive_c/windows/system32/explorer.exe`
+- `drive_c/windows/syswow64/explorer.exe`
+
+当前管理器要求在安装前核对目标文件，不能只记录安装当时的哈希。
+以下构建和预检步骤可用于确认现状。
 
 ## 依赖与构建
 
@@ -54,18 +67,19 @@ PREFIX="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build desktop --prefix "$PREFIX"
 ```
 
-## 安装和启动
+## 安装预检
 
-先正常退出专用前缀内的 Wine 程序，再执行：
+在构建成功后运行下面的命令。当前版本预期返回非零退出码，
+并显示上文所述的哈希限制提示。此时不要移除旧模块或执行正式安装。
 
 ```bash
-./wecom-fix install desktop --prefix "$PREFIX"
-./wecom-fix launch --prefix "$PREFIX"
+./wecom-fix install desktop --prefix "$PREFIX" --dry-run
 ```
 
-管理器保存并设置该前缀的 `explorer.exe=native` DLL 覆盖，
-同时启动宿主桥接器、绑定三个 Explorer 入口并加入私有 `bin` 到 `PATH`。
-这个模块本身不改 Linux 全局或用户的 MIME 默认程序。
+### 转接器设计
+
+设计中通过前缀的 `explorer.exe=native` DLL 覆盖、宿主桥接器和私有
+`bin` 目录处理请求。模块本身不改 Linux 全局或用户的 MIME 默认程序。
 
 队列位于当前前缀对应的私有安装状态目录，目录权限为 `0700`，
 队列为当前用户所有的 `0600` 常规文件；拒绝符号链接和硬链接。
@@ -148,12 +162,15 @@ WINEPREFIX="$PREFIX" wine reg import modules/desktop/office.reg
 中文空格路径解析、不完整请求重试、异常队列拒绝和 URI 规范化测试通过。
 Bubblewrap 文件绑定及原始 Explorer 回退尚未完成端到端桌面验证。
 
-## 回滚模块
+## 回滚已有模块
+
+仅在此前由统一管理器安装且保留安装记录时使用。当前版本无法重新安装此模块，
+回滚前请确认已有其他可用方案。先正常退出企业微信。
 
 ```bash
 ./wecom-fix remove desktop --prefix "$PREFIX"
 ```
 
-先正常退出企业微信再执行。管理器撤销本模块安装状态并恢复原 DLL 覆盖值。
+管理器按记录撤销本模块安装状态并恢复原 DLL 覆盖值。
 由于文件绑定只存在于启动进程视图，不需要往前缀复制回旧 Explorer。
 可选的 MIME 默认程序另按本页恢复命令回滚。

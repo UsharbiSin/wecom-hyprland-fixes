@@ -44,7 +44,15 @@ Hyprland 通常使用 `xdg-desktop-portal-hyprland` 提供选择与采集能力�
 ```bash
 prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build screencast --prefix "$prefix"
+./wecom-fix install screencast --prefix "$prefix" --dry-run
+```
+
+确认预检结果后，保存草稿，正常退出这个前缀内的企业微信及全部 Wine 子进程。
+首次安装可直接执行下列命令。已安装旧版时先按[回滚说明](../usage/rollback.md)移除旧模块。
+
+```bash
 ./wecom-fix install screencast --prefix "$prefix"
+./wecom-fix doctor --prefix "$prefix"
 ./wecom-fix launch --prefix "$prefix"
 ```
 
@@ -103,11 +111,13 @@ PipeWire 流报错后，采集线程置失败标记，GLib 线程关闭会话并
 
 ## 回滚
 
+正常退出该前缀的 Wine 进程后再移除模块。
+
 ```bash
 ./wecom-fix remove screencast --prefix "$prefix"
 ```
 
-退出并重启企业微信后，库不再加载。
+重新启动企业微信后，库不再加载。
 卸载不会关闭已经运行的会议进程；旧进程须正常退出后才会卸载其库。
 
 ## 来源与许可

@@ -1,12 +1,15 @@
 # 共享文档与工作台的 fcitx5 中文输入
 
 [返回总览](../../README.md) · [安装说明](../usage/install.md) ·
-[文档白屏修复](docs.md)
+[文档白屏修复](docs.md) · [Fcitx5 重启后没有候选][xim-reconnect]
 
 ## 适用症状与环境
 
-文档已经能打开，英文也能输入；fcitx5 可以显示拼音候选，
-但按空格选字后中文没有进入文档输入框，候选还可能位于旧聊天框附近。
+**可以选字，但选中的字没有进入工作台或共享文档**，请检查本模块。
+若聊天和工作台都只能打出字母，先确认焦点和中文模式，再看
+[输入法连接排查](../usage/upgrade.md)。XIM 重连和网页上屏分别处理两个环节。
+
+部分共享文档还会把拼音候选显示在旧聊天框附近。
 本模块处理已核验环境中的跨进程输入转交与候选坐标更新。
 文档本身空白时，请先检查独立的 `docs` 模块。
 
@@ -42,6 +45,10 @@
 
 2026-12-07 在 Wine `11.22-1`、企业微信 `5.0.11.6018` 的工作台审批备注中，
 已验证 Fcitx5/Rime 选中的中文能进入当前备注输入框。
+
+v0.5.0 的输入桥版本为 v3。仓库[组件清单](../../modules/docs-ime/module.json)
+仍只列出 Wine 11.18-1 至 11.22-1 的五组配置。Wine 11.23 的
+[重连与双进程模拟记录][xim-test]没有放宽这项校验。
 
 ## 故障定位
 
@@ -128,6 +135,10 @@ Chromium 的该接口返回屏幕像素和行高；没有组合文字时返回�
 
 ## 构建、安装与启动
 
+**从 v2 升级前**，手动附加的用户应先保留 v2 整套产物及其 `start.py`。
+`wecom-fix build docs-ime` 会替换仓库的 `build/docs-ime/`，
+不要用新版脚本停止旧版辅助程序。
+
 需要 Python 3.11 以上、Wine 和 `i686-w64-mingw32-gcc`。
 实际使用还需要已经正常运行的 fcitx5，以及能显示文档的企业微信前缀。
 模块不会替用户安装或切换输入法引擎。
@@ -140,7 +151,9 @@ prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix install docs-ime --prefix "$prefix" --dry-run
 ```
 
-正常退出该前缀的企业微信、文档、会议等全部 Wine 进程后，再安装：
+预检通过后，正常退出该前缀的企业微信、文档、会议等全部 Wine 进程。
+如果此前通过管理器安装过此模块，先执行
+`./wecom-fix remove docs-ime --prefix "$prefix"` 移除旧版，再安装 v3。
 
 ```sh
 ./wecom-fix install docs-ime --prefix "$prefix"
@@ -159,7 +172,7 @@ prefix="$HOME/.local/share/wecom/prefix"
 python3 build/docs-ime/start.py --prefix "$prefix"
 ```
 
-该命令保持运行；另开终端进行停止操作。
+该命令保持运行；另开终端并重新设置 `prefix` 变量进行停止操作。
 它只启动本模块辅助程序，不需要再次启动企业微信。
 若 Wine 或前缀文件已升级，仍会先执行全部哈希检查。
 
@@ -314,3 +327,6 @@ WINEPREFIX="$prefix" wine /tmp/docs-ime-probe.exe --dump
   https://github.com/wine-mirror/wine/blob/wine-11.18/dlls/wow64win/user.c
 [caret]:
   https://github.com/chromium/chromium/tree/107.0.5304.122/ui/base/ime/win
+
+[xim-reconnect]: ../../modules/xim-reconnect/README.md
+[xim-test]: ../../modules/xim-reconnect/validation-workbench.md

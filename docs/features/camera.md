@@ -62,7 +62,15 @@ e6335541ca0b28e3b13a4c7175e96cf7cbc2ee11b08a4e0fbcf10e6ee193b6b0
 prefix="$HOME/.local/share/wecom/prefix"
 ./wecom-fix build camera --prefix "$prefix" \
   --wine-source /path/to/wine-11.17
+./wecom-fix install camera --prefix "$prefix" --dry-run
+```
+
+确认预检结果后，保存草稿，正常退出这个前缀内的企业微信及全部 Wine 子进程。
+首次安装可直接执行下列命令。已安装旧版时先按[回滚说明](../usage/rollback.md)移除旧模块。
+
+```bash
 ./wecom-fix install camera --prefix "$prefix"
+./wecom-fix doctor --prefix "$prefix"
 ./wecom-fix launch --prefix "$prefix"
 ```
 
@@ -102,11 +110,13 @@ Wine `11.18-1` 因基础库不匹配而拒绝构建，未验证该版本的会�
 
 ## 回滚与排障
 
+正常退出该前缀的 Wine 进程后再移除模块。
+
 ```bash
 ./wecom-fix remove camera --prefix "$prefix"
 ```
 
-退出并重启企业微信后，系统原后端恢复生效。
+重新启动企业微信后，系统原后端恢复生效。
 本模块不会修改摄像头权限、PipeWire 设置或系统 Wine 安装。
 
 若升级 Wine 后模块被拒绝，先用新版本原组件复测，记录具体故障。
