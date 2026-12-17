@@ -1,0 +1,32 @@
+{
+  "id": "wine-server",
+  "title": "Wine 11.23 进程退出兼容",
+  "description": "仅在已核对的企业微信 Wine 11.23-1 私有视图使用配套服务",
+  "dependencies": [
+    "python3", "wine", "bwrap", "gcc", "make", "flex", "bison", "patch",
+    "curl", "i686-w64-mingw32-gcc", "i686-w64-mingw32-strip", "strip"
+  ],
+  "artifacts": ["wineserver"],
+  "guards": [
+    {
+      "target": "/usr/bin/wine",
+      "sha256":
+        "f1c7f911ead92312c1abd7c4932bfb6fcc28f37f29f27f1dfb110638737da038"
+    },
+    {
+      "target": "/usr/lib/wine/x86_64-unix/ntdll.so",
+      "sha256":
+        "ed1bd57e061ed8fe524dcf40d0ac2c3818a58626622f968fe890a2abab7e0a87"
+    }
+  ],
+  "bindings": [
+    {
+      "source": "wineserver",
+      "target": "/usr/bin/wineserver",
+      "sha256_pairs": {
+        "1b389a994f03dd5e2779778842ddeb38d4ddbea3a02cd242ba0ddb0cfdf9e981":
+          "7d02e340565872b75980607cac06acaae983e6b78be2da27d0ab10d08ba47075"
+      }
+    }
+  ]
+}

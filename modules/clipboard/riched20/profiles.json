@@ -33,5 +33,12 @@
       "8875827402da7abab8a22ae763836bf5bbcac3994ef3f3df2e99853e44a5bdb1",
     "candidate_sha256":
       "79b4d7304b36e4843155cbb8eea3eae475accc3ec1cba594f8eb012cd9e84244"
+  },
+  {
+    "wine_build": "11.23-1",
+    "source_sha256":
+      "eb749becde9c48176fb0eeff77e69c47b95af69af60414b41654b643565639b6",
+    "candidate_sha256":
+      "211261aeb75580e0239c5062a3ad91d34c6d7b9117e42737fe6833a39a9b89ac"
   }
 ]

@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 import struct
@@ -34,6 +35,19 @@ def normalized_digest(original):
     return hashlib.sha256(normalized).hexdigest()
 
 
+def source_profile(profile):
+    return profile.get("compatibility_baseline", profile["wine_build"]) == (
+        "11.23-1")
+
+
+def source_builder():
+    spec = importlib.util.spec_from_file_location(
+        "wine_source", ROOT / "source_build.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def validate_source(original):
     sha = hashlib.sha256(original).hexdigest()
     profile = next((p for p in PROFILES if p["source_sha256"] == sha), None)
@@ -47,6 +61,10 @@ def validate_source(original):
                    "source_sha256": sha,
                    "compatibility_baseline": baseline["wine_build"],
                    "normalized_sha256": signature}
+    if source_profile(profile):
+        # 11.23 changed the compiled paste path. Its bytes never enter the
+        # old assembler, relocation simulator or executable test mapping.
+        return profile
     checks = (
         (HOOK, "b80d000000"),
         (0x32CA6, "ff15dc94c67a83ec0489c285c0757b"),
@@ -66,6 +84,7 @@ def validate_source(original):
 
 def apply_stub(original, stub):
     profile = validate_source(original)
+    require(not source_profile(profile), "11.23 必须使用源码构建")
     require(len(stub) == 111 and
             hashlib.sha256(stub).hexdigest() == STUB_SHA256,
             "回调机器码大小或哈希不匹配")
@@ -86,6 +105,22 @@ def build(source, output):
     original = source.read_bytes()
     profile = validate_source(original)
     output.mkdir(parents=True, exist_ok=True)
+    if source_profile(profile):
+        upstream = source_builder()
+        artifact = upstream.component("riched20.dll")
+        data = artifact.read_bytes()
+        expected = upstream.PRODUCTS["riched20.dll"]
+        require(hashlib.sha256(data).hexdigest() == expected,
+                "源码构建产物在读取时发生变化")
+        require(source.read_bytes() == original, "构建期间 Wine 原件已改变")
+        (output / "riched20.dll").write_bytes(data)
+        info = dict(profile, method="upstream-source",
+                    revision=upstream.REVISION, archive_sha256=upstream.ARCHIVE,
+                    patches=upstream.PATCHES, candidate_sha256=expected)
+        (output / "riched20-manifest.json").write_text(
+            json.dumps(info, indent=2) + "\n")
+        print("RichEdit 11.23 源码构建和完整产物哈希验证通过")
+        return
     with tempfile.TemporaryDirectory(prefix="assemble-", dir=output) as temp:
         temp = Path(temp)
         subprocess.run([

@@ -1,0 +1,17 @@
+diff --git a/server/process.c b/server/process.c
+--- a/server/process.c
++++ b/server/process.c
+@@ -1473,8 +1489,11 @@ DECL_HANDLER(terminate_process)
+     }
+ 
+     terminate_process( process, current, exit_code );
+-    reply->self = (current->process == process);
+-    if (reply->self) reply->exit_code = current->exit_code;
++    if (current)
++    {
++        reply->self = (current->process == process);
++        if (reply->self) reply->exit_code = current->exit_code;
++    }
+     release_object( process );
+ }
+ 

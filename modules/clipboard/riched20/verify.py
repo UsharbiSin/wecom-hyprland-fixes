@@ -24,7 +24,12 @@ def require(condition, message):
         raise ValueError(message)
 
 
+SOURCE_PRODUCT = BUILDER.source_builder().PRODUCTS["riched20.dll"]
+
+
 def map_pe(data, new_base):
+    require(hashlib.sha256(data).hexdigest() != SOURCE_PRODUCT,
+            "源码构建产物不能进入旧版机器码模拟器")
     # 在执行任何 DLL 字节之前，校验整个文件。
     if hashlib.sha256(data).hexdigest() not in FIXED:
         require(len(data) == BUILDER.COMPATIBILITY["file_size"],
@@ -69,6 +74,19 @@ def map_pe(data, new_base):
 
 def verify(build_dir):
     data = (build_dir / "riched20.dll").read_bytes()
+    if hashlib.sha256(data).hexdigest() == SOURCE_PRODUCT:
+        # Trust only the checked-in fingerprint, not a self-reported build.
+        require(SOURCE_PRODUCT in FIXED, "11.23 缺少固定产物指纹")
+        report = {
+            "method": "upstream-source",
+            "candidate_sha256": SOURCE_PRODUCT,
+            "native_probe": "tests/richedit-native.c",
+            "native_probe_executed": False,
+        }
+        (build_dir / "riched20-verification.json").write_text(
+            json.dumps(report, indent=2) + "\n")
+        print("11.23 源码产物匹配，实际 Wine 回调由隔离验收另行检查")
+        return
     results = []
     for base in (0x7AC00000, 0x6AC00000):
         with tempfile.TemporaryDirectory(prefix="abi-", dir=build_dir) as tmp:

@@ -28,10 +28,14 @@ def digest(path):
 
 
 def candidate_matches(original, candidate):
-    if not candidate.is_file():
+    if candidate.is_symlink() or not candidate.is_file():
         return False
     data = candidate.read_bytes()
     try:
+        profile = BUILDER.validate_source(original)
+        if BUILDER.source_profile(profile):
+            approved = BUILDER.source_builder().PRODUCTS["riched20.dll"]
+            return hashlib.sha256(data).hexdigest() == approved
         expected = BUILDER.apply_stub(
             original, data[BUILDER.STUB:BUILDER.STUB + 111])
     except (ValueError, IndexError):
@@ -46,6 +50,9 @@ def prepare(source, cache):
     original_sha = hashlib.sha256(original).hexdigest()
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     folder = cache / original_sha
+    if folder.is_symlink() or not folder.resolve().is_relative_to(
+            cache.resolve()):
+        raise ValueError("RichEdit 缓存退出了指定目录")
     candidate = folder / "riched20.dll"
     with (cache / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
