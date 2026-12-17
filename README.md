@@ -35,7 +35,7 @@
 | `desktop` | 用 Thunar 打开文件夹、办公文件和链接转接 | [桌面集成][desktop] |
 | `docs` | 共享文档白屏、文档宿主 DPI 不一致 | [文档修复][documents] |
 | `docs-ime` | 工作台审批备注、共享文档中文输入及文档候选定位 | [中文输入][docs-ime] |
-| `xim-reconnect` | Fcitx 重启后聊天中文输入失效 | [输入法重连][xim-reconnect] |
+| `xim-reconnect` | Fcitx 重启后工作台、聊天只出字母，无中文候选 | [输入法重连][xim-reconnect] |
 | `meeting` | 内置会议入口缺失及并发运行库加载 | [会议依赖][meeting] |
 | `camera` | Wine 11.17 摄像头格式枚举崩溃 | [摄像头修复][camera] |
 | `screencast` | 内置会议读取不到完整 Wayland 桌面 | [屏幕共享][screencast] |

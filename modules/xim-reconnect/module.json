@@ -1,7 +1,7 @@
 {
   "id": "xim-reconnect",
   "title": "输入法重启后的中文重连",
-  "description": "按Display维护XIM发现回调，修复Fcitx重启后企业微信中文输入失效",
+  "description": "隔离各窗口线程的 XIM 重连回调，恢复聊天与工作台的中文候选",
   "dependencies": [
     "python3",
     "bwrap",
@@ -9,19 +9,37 @@
     "curl",
     "tar",
     "patch",
+    "sha256sum",
     "make",
     "cc",
     "pkg-config"
   ],
   "artifacts": [
-    "libX11.so.6.4.0"
+    "libX11.so.6.4.0",
+    "build-profile.json"
   ],
   "bindings": [
     {
       "source": "libX11.so.6.4.0",
       "target": "/usr/lib/libX11.so.6.4.0",
-      "sha256":
-        "8d818805efd9e4c08d44981093f99afa2641f3dbefd70770788a570fb7ef8ecf"
+      "sha256_by_profile": {
+        "libx11-1.8.13-2":
+          "8d818805efd9e4c08d44981093f99afa2641f3dbefd70770788a570fb7ef8ecf",
+        "libx11-1.8.14-1":
+          "8c202bd93c4f4f3967ac66a20588da1e8f44a17b57ecc292d5cce51aa1168b74"
+      }
     }
-  ]
+  ],
+  "sources": {
+    "libx11-1.8.13-2": {
+      "version": "1.8.13",
+      "sha256":
+        "69606f485c2c07c14ef64f75b7bb326d48587af33795d9ab3e607c0b5f94f11c"
+    },
+    "libx11-1.8.14-1": {
+      "version": "1.8.14",
+      "sha256":
+        "bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950"
+    }
+  }
 }
