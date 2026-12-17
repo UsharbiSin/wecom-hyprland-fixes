@@ -7,6 +7,7 @@
 3. [升级与故障排查](upgrade.md)
 4. [系统 Wine 升级后的启动接续](runtime-recovery.md)
 5. [验证矩阵及手工验收边界](../validation.md)
+6. [Wine 11.23 的进程退出、源码构建与实际验收](../features/wine-11.23.md)
 
 ## 按现象查找
 

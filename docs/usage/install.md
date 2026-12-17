@@ -26,11 +26,12 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 | 需求 | 选择与限制 |
 | --- | --- |
 | 搜索结果窗闪退 | 先检查 [Hyprland 规则][display]，只更新搜索规则时不必改 DPI |
-| 工作台或文档能选字，文字却没进输入框 | [docs-ime][ime] v3，Wine 11.18-1 至 11.22-1 |
+| 工作台或文档能选字，文字却没进输入框 | [docs-ime][ime] v3，Wine 11.18-1 至 11.23-1 |
 | 重启输入法后没有候选 | [xim-reconnect][xim]，Arch libx11 1.8.13-2 或 1.8.14-1 |
-| 图片双向粘贴 | [clipboard][clipboard]，Wine 11.18-1 至 11.22-1，按原件与补丁哈希配对 |
-| 摄像头枚举崩溃 | [camera][camera] 只接受核验过的 Wine 11.17 组件 |
-| 打开所在文件夹 | [desktop][desktop] 当前缺少目标哈希，见下方安装限制 |
+| 图片双向粘贴 | [clipboard][clipboard]，Wine 11.18-1 至 11.23-1，按原件与补丁哈希配对 |
+| 摄像头枚举崩溃 | [camera][camera] 核对 Wine 11.17 和 11.20–11.23 的组件组合 |
+| 打开所在文件夹 | [desktop][desktop] 校验三个前缀入口和两份 Wine Explorer 原件 |
+| Wine 11.23 作业关闭时进程异常退出 | [wine-server](../features/wine-11.23.md) |
 
 `docs-ime` 会核对系统 Wine、前缀 DLL 和企业微信程序，拒绝混用不同版本的组件。
 `xim-reconnect` 校验 libX11。Wine 11.23 下的[重连验证][xim-test]
@@ -47,9 +48,10 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 | docs-ime | Python 3.11 及以上、i686 MinGW GCC、Wine、Fcitx5 |
 | xim-reconnect | C 编译器、make、pkg-config、curl、tar、patch、sha256sum、X11 构建依赖 |
 | meeting | i686 MinGW GCC；按需准备微软官方 x86 VC++ 安装包 |
-| camera | Wine 11.17 匹配库/头文件、官方源码、GCC、V4L2 |
+| camera | 匹配的 Wine 库和头文件、pacman 包记录、GCC、V4L2 |
 | screencast | G++、pkg-config、libportal、PipeWire、X11 开发文件 |
 | clipboard | Python、binutils、GCC/G++、x86_64 MinGW G++ |
+| wine-server | curl、make、flex、bison、patch、i686 MinGW GCC，11.23 的图片模块也需这些工具 |
 | copyq | Python 3.11 及以上、正在运行的 CopyQ，无需编译或 Wine 会话 |
 
 原生桌面共享还需要工作的 PipeWire、xdg-desktop-portal 和对应桌面后端。
@@ -77,6 +79,11 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 请保留同一次构建的 `libX11.so.6.4.0`、`build-profile.json` 和管理器生成的
 `build.json`。已有启动器的直接构建方式只生成前两项，详见[重连模块][xim]。
 
+在 Arch Wine 11.23-1 上，`clipboard` 和 `wine-server` 共用一次源码构建。
+首次构建会下载按提交固定的 Wine 归档，核对源码、补丁和产物的 SHA-256。
+可用 `WECOM_WINE_ARCHIVE` 指定相同归档的绝对路径。缓存和依赖见
+[Wine 11.23](../features/wine-11.23.md)。选择其中一个模块不会自动安装另一个。
+
 ## 4. 查看计划并安装
 
 ```sh
@@ -88,9 +95,8 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 已有同名模块时先按[回滚说明](rollback.md)处理旧版。安装前正常退出
 该前缀内的企业微信、文档和会议进程。
 
-> **`desktop` 安装限制**　当前三个 Explorer 绑定目标没有配置哈希限制。
-> 即使 32/64 位转接器均已编译，安装预检仍会提示“目标组件缺少哈希限制”。
-> 请保留已有转接方案。独立的 MIME 设置及其恢复见[桌面集成][desktop]。
+`desktop` 需要三个前缀入口都在前缀内，且 PE 架构符合预期。
+v0.5.0 及更早的转接器请先核对[迁移和回滚方式][desktop]。
 
 ```sh
 ./wecom-fix install docs --prefix "$WECOM_PREFIX"
@@ -143,7 +149,7 @@ python3 build/docs-ime/start.py --prefix "$WECOM_PREFIX"
 
 - [XIM 重连][xim]也能单独接入已有启动器。两种方式选一种，升级后完整退出并重开企微。
 - [GTK 文件选择器][picker]另需 GTK 3、PyGObject、x64 MinGW GCC
-  及已核验的 Wine 11.22 运行环境，使用该模块的独立安装器。
+  及已核验的 Wine 11.22 或 11.23 运行环境，使用该模块的独立安装器。
 - [完整 Wine 运行环境选择](runtime-recovery.md)依赖部署时生成的清单和配套文件。
 - [标准气泡通知诊断][notify]仅适用于明确加载固定 Explorer 路径的旧版布局。
   需另备已验证的诊断组件。请勿用它测试按哈希命名的启动器副本。

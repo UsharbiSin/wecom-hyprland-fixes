@@ -20,17 +20,58 @@
   修复搜索结果窗焦点，并加入限时通知诊断工具。
   新的兼容范围和工具按次版本发布，详见[变更记录](../CHANGELOG.md)。
 
-Wine 版本按模块分别判断，例如摄像头补丁限定 11.17，
-图片剪贴板和 `docs-ime` 支持已核验的 11.18–11.22 构建。
-GTK 文件选择桥接仅支持已核验 Wine 11.22，并依赖现有运行环境部署层。
-v0.4.0 的 XIM 重连模块限定 Arch libX11 1.8.13-2。
-v0.5.0 的两组配置见 [XIM 重连](../modules/xim-reconnect/README.md)。
-Wine 11.23 的 XIM 验证不会使依赖 Wine 私有接口的其他模块自动获得支持。
-准确范围见各版本源码内的功能文档及 `modules/<模块>/` 下的兼容配置。
+- `v0.6.0` 增加 [Wine 11.23-1 兼容](features/wine-11.23.md)和
+  `wine-server`，恢复桌面转接预检，并把最新 Wine 验收纳入发布流程。
+
+版本支持按模块判断。`docs-ime` 和 `clipboard` 接受已核验的 11.18–11.23，
+`camera` 另核对匹配的后端和头文件，GTK 选择器还依赖已有受管启动器。
+XIM 版本范围见[重连模块](../modules/xim-reconnect/README.md)。
+
+## 最新 Wine 验收
+
+每次发正式版前都查 [Arch Extra x86_64 的 wine 包][arch]。本项目的运行基线为
+该仓库当前可安装的正式包，WineHQ 开发分支、RC、staging 或旧私有环境另行验证。
+`pkgrel` 改变、相同版本重新构建、上游查询失败时都要停下来核对。
+
+1. 在功能分支同步适配，更新 `CHANGELOG.md` 和文档，提交所有待测文件。
+   确认最新 Arch Wine 已安装，缓存留有原始包和同名 `.sig`。新版本要先审核签名、
+   源码和二进制差异，更新受影响的模块及 `tools/wine_release.py` 中的包 SHA-256，
+   复核隔离测试的运行版本和预期行为。不要只修改版本字符串。
+2. 按[验证矩阵](validation.md)实测该版本的桌面功能。先取得设备和窗口的使用许可。
+   逐项核对正常启动与退出、工作台中文上屏、搜索、取消附件后继续输入、
+   企微与桌面双向剪贴板、真实设备枚举和本地摄像头预览。
+   测试结束后清空草稿并复原剪贴板。各项都通过后才能用 `--accept` 记录结果。
+3. 在干净的本机 Git 检出中运行 `record`。需要 Arch Python 3.14 的 zstd 支持、
+   Git、curl、pacman-key、[各模块依赖](usage/install.md)、Xvfb、python-xlib、
+   GTK 3、PyGObject、D-Bus、CopyQ、Node.js、xcb-imdkit 和 xcb-util。
+   缓存不在默认位置时加 `--package-cache`，私有 Xvfb 可用 `--xvfb` 指定。
+   已有匹配的 Wine 标签源码可用 `--wine-source` 指定给摄像头构建。
+
+```sh
+set -eu
+: "${TAG:?请先设置待发正式版标签}"
+: "${WECOM_PREFIX:?请先设置专用前缀}"
+python3 tools/wine_release.py record --tag="$TAG" --prefix="$WECOM_PREFIX" \
+  --accept launch-exit workbench-rime search picker-refocus \
+  clipboard-in-out camera-preview
+git add "validation/wine-$TAG.json"
+git commit -S -m "test(release): 记录 $TAG 最新 Wine 验收"
+python3 tools/wine_release.py verify --tag="$TAG"
+```
+
+脚本以当前提交的源码归档重新构建所有前缀模块，对现有前缀只做安装预检。
+它在单独的临时目录和 D-Bus 中启用三组原生测试，要求完整通过且无跳过。
+独立 Xvfb 再跑 XIM 对照、RichEdit 回调、两种架构的作业关闭、Thunar、
+桌面退出和文件选择验证。`record` 不操作登录窗口或摄像头，桌面项由验收人确认。
+
+脚本在测试前后两次校验官方包、签名和本机文件，生成的 JSON 不含个人路径、
+原始日志、图片或聊天内容。摘要覆盖当前 Git 树中除本次记录以外的所有跟踪文件，
+包括文件名、模式、源码、测试、发布工作流和文档。普通合并只改变提交号时仍然有效。
+若合并引入其他变更，先在新树上重新验收并通过 PR 更新记录。
 
 ## 准备标签
 
-1. 在功能分支完成修改、测试和文档，通过 PR 合并进 `main`。
+1. 完成上述最新 Wine 验收，从本机提交包含验证记录的 PR，检查通过后合并进 `main`。
 2. 在 `CHANGELOG.md` 添加 `## v版本号 (YYYY-MM-DD)` 章节，
    写明变化、验证范围、升级限制，并在发版前随 PR 合并。
 3. 确认目标 PR 已合并，且目标主线提交的质量检查成功。
@@ -45,6 +86,7 @@ set -eu
 git fetch origin main
 git switch --detach origin/main
 python3 tools/check.py
+python3 tools/wine_release.py verify --tag="$TAG"
 python3 tools/release-notes.py --tag="$TAG" --output=/tmp/release-notes.md
 git tag -s "$TAG" HEAD -m "$TAG"
 git verify-tag "$TAG"
@@ -75,7 +117,10 @@ git verify-tag v0.2.0
 
 `.github/workflows/release.yml` 在推送 `v*` 标签后运行，检查规范版本号、
 对应的非空变更章节、标签提交是否已进入 `main`，再执行离线质量检查。
-格式错误、缺少说明或未合并的标签都会在发布前失败。
+PR 新增或更新发版记录时，质量检查复核最新包和当前源码。标签触发后，
+发布工作流无条件重新查询上游，核对版本、包哈希、测试总数、模块、源码摘要及验收项。
+格式错误、缺少记录、版本已变化、未合并或缺少说明时都会在创建 Release 前失败。
+网络临时故障可重跑。若需要修改代码或验证记录，改用下一个未占用版本。
 
 发布步骤再读取 GitHub 原生 Git ref/tag API，要求使用注释标签，
 其签名状态必须为 `verified: true` 且 `reason: valid`。
@@ -116,3 +161,5 @@ gh release view "$TAG" --repo UsharbiSin/wecom-hyprland-fixes
   https://github.com/UsharbiSin/tongyan_reports/blob/main/.github/release.yml
 [workflow]:
   https://github.com/UsharbiSin/tongyan_reports/tree/main/.github/workflows
+
+[arch]: https://archlinux.org/packages/extra/x86_64/wine/
