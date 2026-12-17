@@ -2,6 +2,21 @@
 
 [返回首页](../../README.md) · [使用说明](../usage/README.md)
 
+## 只修复搜索结果窗
+
+如果输入搜索词后结果面板一闪就消失，先看
+[Hyprland 片段](../../modules/display/hyprland.lua)里的
+`wecom-fixes-search`。该规则与 96 DPI 设置、阴影辅助程序相互独立。
+
+1. 备份现有配置。用 `dofile` 引用仓库片段的用户，确认引用指向新版文件。
+   若此前手动复制过规则，只同步 `wecom-fixes-search` 对应的整个
+   `hl.window_rule` 块，避免重复加载或覆盖其他应用的配置。
+2. 按下文检查 Lua 语法并重载。关闭已经显示的搜索面板，再输入搜索词。
+3. 确认结果持续显示，悬停时能继续改词，按 Esc 可以关闭。
+
+只调整这条规则无需执行 `wecom-fix install display`。
+若消失的是中文输入法候选，请另查[输入法重连](../../modules/xim-reconnect/README.md)。
+
 ## 解决的问题
 
 企业微信以 Wine/XWayland 运行时，装饰阴影可能成为黑框，
@@ -46,6 +61,7 @@ flowchart LR
     B --> D[特定装饰层：隐藏损坏阴影]
     B --> E[真实菜单：允许输入]
     E --> F[动态标签限定左键转交]
+    B --> G[搜索结果窗保留主窗键盘焦点]
 ```
 
 Hyprland 片段给精确匹配企业微信 class 和 `menu` 标题的窗口打标签，
@@ -69,13 +85,13 @@ PREFIX="$HOME/.local/share/wecom/prefix"
 构建只向仓库 `build/display/` 写入产物，
 不接触正在运行的企业微信，也不改变当前桌面配置。
 
-## 安装与使用
+## 安装完整模块与加载窗口规则
 
 先正常退出这个前缀内的企业微信及其他 Wine 程序，再安装：
 
 ```bash
 ./wecom-fix install display --prefix "$PREFIX"
-./wecom-fix launch --prefix "$PREFIX"
+./wecom-fix doctor --prefix "$PREFIX"
 ```
 
 安装器保存原值后写入：
@@ -95,9 +111,16 @@ dofile(os.getenv("HOME") .. "/src/wecom-fixes/modules/display/hyprland.lua")
 只删除企业微信对应段落，保留自己的其他桌面规则。
 
 ```bash
+luac -p modules/display/hyprland.lua
 luac -p "$HOME/.config/hypr/hyprland.lua"
 hyprctl reload config-only
 hyprctl configerrors
+```
+
+已安装完整模块时，再从统一入口启动，使阴影辅助程序随会话运行。
+
+```bash
+./wecom-fix launch --prefix "$PREFIX"
 ```
 
 聊天字体可在企业微信“设置 → 通用 → 字体大小”中调大。

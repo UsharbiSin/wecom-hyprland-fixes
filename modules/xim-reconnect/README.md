@@ -1,5 +1,8 @@
 # Fcitx 重启后的 XIM 重连修复
 
+[返回首页](../../README.md) · [输入问题排查](../../docs/usage/upgrade.md) ·
+[重连验证](validation-workbench.md)
+
 企业微信运行期间重启 Fcitx5 后，工作台审批页或聊天框可能只显示英文字母，
 切换到 Rime 也没有候选。先点进文字框，确认输入法处于中文模式。
 如果能看到候选，选字后文字却没有进入网页，请检查
@@ -46,21 +49,27 @@ libX11 的 `imInsClbk.c` 原来在进程内共享回调链表和分派标记。
 sha256sum 以及 libxcb、X11 协议头文件等 libX11 构建依赖。
 缺少 xtrans 时，脚本把它下载并安装到私有构建目录。
 
-从仓库根目录直接构建：
+两种安装入口选用一种。下面的直接构建适合[接入已有启动器](#接入已有启动器)。
+如果使用 `wecom-fix install`，请跳到[统一管理入口](#统一管理入口)。
+先在仓库根目录运行以下命令。
 
 ```sh
 bash modules/xim-reconnect/build.sh "$PWD/build/xim-reconnect"
 ```
 
 产物目录包含 `libX11.so.6.4.0` 和 `build-profile.json`。
-请保留两份文件。安装时会核对系统库、源码包、补丁文件与构建产物的哈希。
-旧产物缺少来源记录时请重新构建。
+请保留两份文件。下载和构建时会核对源码包与补丁哈希。
+安装时会比对源码版本和哈希记录，并复核系统库、补丁文件和实际产物。
+即使旧补丁的系统版本一致，缺少 `patch_sha256` 的来源记录仍需重建。
 
 `WECOM_XIM_BUILD_DIR` 可指定下载缓存目录，默认为
 `build/xim-source`。脚本在对应版本的临时目录中解包、构建和清理，
 `WECOM_BUILD_JOBS` 控制并行构建数量。脚本不会替换系统库。
 
-也可使用统一管理入口：
+## 统一管理入口
+
+请把 `WECOM_PREFIX` 设为企业微信专用前缀的绝对路径。
+统一构建还会生成管理器所需的 `build.json`，单独运行 `build.sh` 无法代替这一步。
 
 ```sh
 ./wecom-fix build xim-reconnect --prefix "$WECOM_PREFIX"
@@ -88,6 +97,9 @@ python3 modules/xim-reconnect/run_tests.py \
   --library "$PWD/build/xim-reconnect/libX11.so.6.4.0" \
   --output /tmp/xim-reconnect-results.json
 ```
+
+原库对照可能显示 `FAIL`。请以整条命令退出码和结果文件为准。
+两个对照组应复现已知缺陷，修订库的七项检查必须全部通过。
 
 系统未安装 Xvfb 时，可通过 `--xvfb /path/to/Xvfb` 使用私有副本。
 运行器固定使用 `:177`，不再自动选择显示号。启动前检查当前

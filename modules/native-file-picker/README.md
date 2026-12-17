@@ -1,5 +1,7 @@
 # 企业微信 GTK 文件选择桥接
 
+[返回首页](../../README.md) · [已有启动器的运行环境][runtime]
+
 点击企业微信的文件选择入口后，显示系统 GTK 文件选择窗口。
 选择结果通过原窗口交回 Wine/企业微信，保留原应用的附件校验与回调。
 GTK 窗口中的“使用原窗口”可以对当前请求恢复原选择器。
@@ -21,8 +23,19 @@ Thunar 是文件管理器，不提供这里需要的 Win32 文件选择返回协
 
 依赖 Python 3、PyGObject、GTK 3、Wine、Bubblewrap 和 MinGW x64 GCC。
 还需已有企业微信的 `wine-runtime-compat` 已验证运行时配置；
-以下安装命令不适用于任意 Wine 前缀。
+本模块有独立安装器，`wecom-fix list` 不列出此模块。
 运行环境来源与边界见[已有启动器运行环境说明][runtime]。
+
+安装前先确认四项条件。
+
+1. `~/.local/share/wecom-hyprland/wine-runtime-compat/` 下已经有
+   `launch-existing.py` 和 `installed.json`。传入的前缀须与清单一致。
+2. 桥接运行时选中的配置为 `wine-11.22-1`，并且两个架构的
+   `comdlg32.dll` 都通过核验。其他版本会保留原窗口。
+3. 已有启动器只含一处 `app_dir="$WINEPREFIX/drive_c/Program Files (x86)/WXWork"`，
+   还没有文件选择桥接标记块。目标目录的父目录应已存在，目标目录本身须尚未创建。
+4. 返回选择结果时会检查前缀中的 `Z:` 盘是否映射到 `/`。映射不同请使用原窗口，
+   无需为了本模块扩大已有前缀能访问的目录范围。
 
 ```sh
 bash modules/native-file-picker/build.sh
