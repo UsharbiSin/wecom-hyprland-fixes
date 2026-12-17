@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Install the scoped XIM fix while preserving an existing launcher."""
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shlex
@@ -11,16 +10,42 @@ import subprocess
 import tempfile
 import time
 
-SYSTEM_SHA256 = (
-    "8d818805efd9e4c08d44981093f99afa2641f3dbefd70770788a570fb7ef8ecf"
-)
+from compatibility import LIBRARY, RECORD, SYSTEM, digest, verify_artifact
+
 BEGIN = "# BEGIN WECOM XIM RECONNECT\n"
 END = "# END WECOM XIM RECONNECT\n"
 
 
-def digest(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
+def install_files(library, directory, system):
+    profile = verify_artifact(library, system)
+    names = [LIBRARY, RECORD, "launch-existing.py", "installed.json"]
+    directory.mkdir(parents=True, exist_ok=True)
+    for name in names:
+        target = directory / name
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise ValueError("安装目标必须是常规文件")
+    # Truncating an existing library could break a running Wine process.
+    # Stage and verify new inodes, then publish the launch policy last.
+    with tempfile.TemporaryDirectory(dir=directory) as tmp:
+        stage = Path(tmp)
+        shutil.copy2(library, stage / LIBRARY)
+        shutil.copy2(library.with_name(RECORD), stage / RECORD)
+        if verify_artifact(stage / LIBRARY, system) != profile:
+            raise ValueError("复制期间构建来源已变化，请重新构建")
+        wrapper = "launch-existing.py"
+        shutil.copy2(Path(__file__).with_name(wrapper), stage / wrapper)
+        policy = {
+            "system_library": str(system),
+            "system_sha256": profile["targets"][str(SYSTEM)],
+            "profile": profile["profile"],
+            "patched_sha256": profile["files"][LIBRARY],
+            "installed_at": time.time(),
+        }
+        (stage / "installed.json").write_text(
+            json.dumps(policy, indent=2) + "\n"
+        )
+        for name in names:
+            (stage / name).replace(directory / name)
 
 
 def main():
@@ -34,6 +59,7 @@ def main():
     directory = args.directory.resolve()
     original = launcher.read_text()
     text = original
+    start = None
     if BEGIN in text or END in text:
         if text.count(BEGIN) != 1 or text.count(END) != 1:
             raise SystemExit("修复标记异常，停止修改")
@@ -44,38 +70,23 @@ def main():
         if not args.library:
             parser.error("安装需要 --library")
         system = Path("/usr/lib/libX11.so.6").resolve(strict=True)
-        if digest(system) != SYSTEM_SHA256:
-            raise SystemExit("系统libX11版本不匹配，停止安装")
+        if system != SYSTEM:
+            raise SystemExit("系统 libX11 路径变化，停止安装")
         if text.count("set -eu\n") != 1:
             raise SystemExit("启动器结构变化，停止修改")
-        library = args.library.resolve(strict=True)
+        library = args.library.absolute()
         subprocess.run([
             "/usr/bin/bwrap", "--bind", "/", "/",
             "--dev-bind", "/dev", "/dev", "/usr/bin/true",
         ], check=True)
-        directory.mkdir(parents=True, exist_ok=True)
-        for name in ("libX11.so.6.4.0", "launch-existing.py", "installed.json"):
-            if (directory / name).is_symlink():
-                raise SystemExit("安装目标包含符号链接，停止修改")
-        shutil.copy2(library, directory / "libX11.so.6.4.0")
-        shutil.copy2(
-            Path(__file__).with_name("launch-existing.py"),
-            directory / "launch-existing.py",
-        )
-        policy = {
-            "system_library": str(system),
-            "system_sha256": SYSTEM_SHA256,
-            "patched_sha256": digest(library),
-            "installed_at": time.time(),
-        }
-        (directory / "installed.json").write_text(
-            json.dumps(policy, indent=2) + "\n"
-        )
+        install_files(library, directory, system)
         block = (BEGIN + 'if [ "${WECOM_XIM_RECONNECT_VIEW:-}" != v1 ]; then\n'
                  + "    exec /usr/bin/python3 "
                  + shlex.quote(str(directory / "launch-existing.py"))
                  + ' "$0" "$@"\nfi\n' + END)
-        text = text.replace("set -eu\n", "set -eu\n" + block, 1)
+        if start is None:
+            start = text.index("set -eu\n") + len("set -eu\n")
+        text = text[:start] + block + text[start:]
     if text == original:
         print("启动器无需修改")
         return
@@ -100,4 +111,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from exc

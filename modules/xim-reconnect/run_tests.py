@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import signal
 import socket
 import stat
 import shutil
@@ -75,13 +76,33 @@ def wait_for_xvfb(process, number, timeout=8):
     raise RuntimeError("Xvfb did not become ready on the reserved test display")
 
 
+def run_client(command, env, timeout):
+    # A client can be waiting for a callback, with its test server still
+    # holding a pipe. Stop only the new process group on timeout/interruption.
+    with subprocess.Popen(
+        command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        text=True, start_new_session=True,
+    ) as proc:
+        try:
+            out, err = proc.communicate(timeout=timeout)
+        except BaseException:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            proc.wait()
+            raise
+        return subprocess.CompletedProcess(command, proc.returncode, out, err)
+
+
 def main():
     root = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser()
     parser.add_argument("--library", required=True, type=Path)
     parser.add_argument("--xvfb", default=shutil.which("Xvfb"))
     parser.add_argument(
-        "--output", type=Path, default=root / "test-results.json"
+        "--output", type=Path,
+        default=root.parents[1] / "build" / "xim-results.json",
     )
     args = parser.parse_args()
     if not args.xvfb:
@@ -99,6 +120,12 @@ def main():
         temporary = Path(temporary)
         client = temporary / "test_reconnect"
         server = temporary / "test_server"
+        parallel = temporary / "test_parallel"
+        subprocess.run(
+            ["cc", "-Wall", "-Wextra", "-Werror", "-pthread",
+             str(root / "test_parallel.c"), "-o", str(parallel), "-lX11"],
+            check=True,
+        )
         subprocess.run(
             ["cc", "-Wall", "-Wextra", "-Werror",
              str(root / "test_reconnect.c"), "-o", str(client), "-lX11"],
@@ -118,7 +145,7 @@ def main():
         ensure_display_unused(TEST_DISPLAY_NUMBER)
         with (temporary / "xvfb.log").open("w") as log:
             xvfb = subprocess.Popen([
-                args.xvfb, display, "-nolisten", "tcp",
+                args.xvfb, display, "-noreset", "-nolisten", "tcp",
                 "-screen", "0", "800x600x24",
             ], stdout=log, stderr=log,
                env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
@@ -126,20 +153,28 @@ def main():
                 wait_for_xvfb(xvfb, TEST_DISPLAY_NUMBER)
                 print("ISOLATED_DISPLAY", display, flush=True)
                 for library in ["system", "fixed", "system"]:
-                    for case in [
+                    cases = [
                         "first-display-only", "second-display-only",
                         "second-display-remove-first",
                         "same-display-remove-first", "deferred-unregister",
-                    ]:
+                        "parallel-register",
+                    ]
+                    if library == "fixed":
+                        cases.append("restart-cycles")
+                    for case in cases:
                         env = {
                             "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8",
                             "DISPLAY": display,
                         }
                         if library == "fixed":
                             env["LD_PRELOAD"] = str(library_path)
-                        result = subprocess.run(
-                            [str(client), case, str(server)],
-                            env=env, capture_output=True, text=True, timeout=8,
+                        binary = (parallel if case in (
+                            "parallel-register", "restart-cycles",
+                        ) else client)
+                        wait_for_xvfb(xvfb, TEST_DISPLAY_NUMBER)
+                        result = run_client(
+                            [str(binary), case, str(server)], env,
+                            45 if case == "restart-cycles" else 8,
                         )
                         row = {
                             "library": library, "case": case,
@@ -161,7 +196,7 @@ def main():
                         xvfb.wait()
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(json.dumps(results, indent=2) + "\n")
-    expected = len(results) == 15 and all(
+    expected = len(results) == 19 and all(
         row["returncode"] == (0 if row["library"] == "fixed" or
                                row["case"] == "deferred-unregister" else 1)
         for row in results
