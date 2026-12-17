@@ -39,6 +39,12 @@ class WineReleaseTests(unittest.TestCase):
         gate.check_evidence(dict(self.data, **changes), self.tag, self.latest,
                             self.digest, self.names, 81)
 
+    def test_generated_record_passes_repository_format(self):
+        text = gate.render(self.data)
+        self.assertEqual(json.loads(text), self.data)
+        self.assertTrue(text.endswith("\n"))
+        self.assertLessEqual(max(map(len, text.splitlines())), 80)
+
     def test_evidence_bound_to_current_snapshot(self):
         self.check()
         for key, value in (

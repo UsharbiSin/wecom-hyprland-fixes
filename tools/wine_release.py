@@ -266,6 +266,14 @@ def test_snapshot(args, root):
             "smoke": list(SMOKE)}
 
 
+def render(data):
+    text = json.dumps(data, indent=2) + "\n"
+    text = text.replace('"source_sha256": "', '"source_sha256":\n    "')
+    require(all(len(line) <= 80 for line in text.splitlines()),
+            "发版记录存在过长行")
+    return text
+
+
 def record(args):
     require(sorted(args.accept) == sorted(ACCEPTANCE),
             "仅在逐项完成实际验收后确认 " + " ".join(ACCEPTANCE))
@@ -293,9 +301,11 @@ def record(args):
     check_evidence(data, args.tag, info, source, modules(ROOT), inventory())
     path.parent.mkdir(exist_ok=True)
     require(not path.parent.is_symlink(), "验证目录不能是符号链接")
+    text = render(data)
+    require(not git("status", "--porcelain", "--untracked-files=normal"),
+            "验证期间工作区有改动，请先检查再记录")
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as f:
-        json.dump(data, f, indent=2)
-        f.write("\n")
+        f.write(text)
     os.replace(f.name, path)
     print("已写入", path.relative_to(ROOT))
 
