@@ -58,7 +58,10 @@ static IRichEditOleCallbackVtbl vtable = {.QueryInterface = query,
                                           .QueryInsertObject = insert};
 static IRichEditOleCallback cb = {&vtable};
 int main(int argc, char **argv) {
-    if (argc != 2 || strcmp(argv[1], "--synthetic-xvfb"))
+    char display[32] = {0};
+    if (!GetEnvironmentVariableA("DISPLAY", display, sizeof(display)) ||
+        strcmp(display, ":177") || argc != 2 ||
+        strcmp(argv[1], "--synthetic-xvfb"))
         return 8;
     if (FAILED(OleInitialize(NULL)))
         return 6;
