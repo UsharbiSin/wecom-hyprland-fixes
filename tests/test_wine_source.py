@@ -29,6 +29,8 @@ class WineSourceTests(unittest.TestCase):
         self.assertEqual(SOURCE.REVISION,
                          "6a4bd25bb98dd0a840bef4a5ee8e8f4e07f3a987")
         self.assertRegex(SOURCE.ARCHIVE, "^[a-f0-9]{64}$")
+        self.assertIn("server-guard.patch", SOURCE.PATCHES)
+        self.assertIn("server-visibility.patch", SOURCE.PATCHES)
         for name, digest in SOURCE.PATCHES.items():
             self.assertEqual(SOURCE.digest(FOLDER / name), digest)
 
@@ -58,13 +60,50 @@ class WineSourceTests(unittest.TestCase):
 
     def test_cache_reuse_and_corruption(self):
         for name in SOURCE.PRODUCTS:
-            path = self.path / name
-            path.write_bytes(b"fixture")
-            with patch.dict(SOURCE.PRODUCTS, {name: SOURCE.digest(path)}):
+            digest = hashlib.sha256(b"fixture").hexdigest()
+            with patch.dict(SOURCE.PRODUCTS, {name: digest}), \
+                    patch.object(SOURCE, "compile_components") as build:
+                path = SOURCE.product_path(self.path, name)
+                path.write_bytes(b"fixture")
                 self.assertEqual(SOURCE.component(name), path)
                 path.write_bytes(b"changed")
                 with self.assertRaises(ValueError):
                     SOURCE.component(name)
+                build.assert_not_called()
+
+    def test_upgrade_leaves_the_old_server_and_reuses_richedit(self):
+        server = self.path / "wineserver"
+        server.write_bytes(b"old")
+        dll = self.path / "riched20.dll"
+        dll.write_bytes(b"unchanged")
+        expected = hashlib.sha256(b"fixed").hexdigest()
+        target = self.path / expected / server.name
+
+        def compile_pair(root, tmp):
+            self.assertEqual(root, self.path)
+            self.assertEqual(tmp.parent, root)
+            target.write_bytes(b"fixed")
+
+        with patch.dict(SOURCE.PRODUCTS, {
+                server.name: expected, dll.name: SOURCE.digest(dll)}), \
+                patch.object(SOURCE, "compile_components", compile_pair):
+            self.assertEqual(SOURCE.component(dll.name), dll)
+            self.assertFalse(target.exists())
+            self.assertEqual(SOURCE.component(server.name), target)
+            self.assertEqual(server.read_bytes(), b"old")
+
+    def test_server_cache_directory_must_be_private(self):
+        folder = self.path / SOURCE.PRODUCTS["wineserver"]
+        with patch.object(SOURCE, "compile_components") as build:
+            folder.symlink_to(self.path, target_is_directory=True)
+            with self.assertRaises(ValueError):
+                SOURCE.component("wineserver")
+            folder.unlink()
+            folder.mkdir()
+            folder.chmod(0o777)
+            with self.assertRaises(ValueError):
+                SOURCE.component("wineserver")
+            build.assert_not_called()
 
     def test_untrusted_symlinks_not_used(self):
         real = self.path / "fixture"

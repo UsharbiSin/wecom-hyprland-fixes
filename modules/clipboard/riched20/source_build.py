@@ -24,12 +24,14 @@ PATCHES = {
         "70313d94560e44d706bb1bcd3278c70e6ebb3e6e19ca532e43be92c4ef71202a",
     "server-guard.patch":
         "2bdd50d42d536ab6e4415d5d214d21ce40df670eae0f5859000f6927c11148b7",
+    "server-visibility.patch":
+        "437a26f66495134bd06d1a3a77e7e40b2b9c64a62d8f65cd210aa84e29d7723f",
 }
 PRODUCTS = {
     "riched20.dll":
         "211261aeb75580e0239c5062a3ad91d34c6d7b9117e42737fe6833a39a9b89ac",
     "wineserver":
-        "7d02e340565872b75980607cac06acaae983e6b78be2da27d0ab10d08ba47075",
+        "e4460ec3cbb2eef7dcc1e8687e9990fc0210a03ecde96cad1bea4e1d952b968b",
 }
 CONFIGURE = (
     "--enable-archs=i386,x86_64", "--without-wayland", "--without-x",
@@ -53,6 +55,10 @@ def cache_path():
     default = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
     override = os.environ.get("WECOM_WINE_BUILD_CACHE")
     root = Path(override) if override else default / "wecom-fixes" / "11.23"
+    return private_dir(root)
+
+
+def private_dir(root):
     if not root.is_absolute():
         raise ValueError("构建缓存必须为绝对路径")
     root.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -61,6 +67,14 @@ def cache_path():
             or info.st_mode & 0o022):
         raise ValueError("构建缓存须为当前用户所有且不允许其他用户写入")
     return root
+
+
+def product_path(root, name):
+    # v0.6.0 caches the job-only service at root/wineserver. Leave it
+    # available for rollback and share the unchanged DLL and archive.
+    if name == "wineserver":
+        root = private_dir(root / PRODUCTS[name])
+    return root / name
 
 
 def extract(root, tmp):
@@ -126,7 +140,7 @@ def compile_components(root, tmp):
     for name, expected in PRODUCTS.items():
         verify(tmp / name, expected)
     for name in PRODUCTS:
-        (tmp / name).replace(root / name)
+        (tmp / name).replace(product_path(root, name))
 
 
 def component(name):
@@ -136,7 +150,7 @@ def component(name):
     flags = os.O_CREAT | os.O_RDWR | os.O_CLOEXEC | os.O_NOFOLLOW
     with os.fdopen(os.open(root / ".build.lock", flags, 0o600), "r+b") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        path = root / name
+        path = product_path(root, name)
         if not os.path.lexists(path):
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 compile_components(root, Path(tmp))
