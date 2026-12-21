@@ -29,6 +29,8 @@ ACCEPTANCE = (
 SMOKE = (
     "private desktop exited", "Thunar selected folder", "RichEdit",
     "Wine job i686", "Wine job x86_64", "GTK 20",
+    "Wine visibility stock i686", "Wine visibility stock x86_64",
+    "Wine visibility fixed i686", "Wine visibility fixed x86_64",
 )
 
 

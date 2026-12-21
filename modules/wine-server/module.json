@@ -1,6 +1,6 @@
 {
   "id": "wine-server",
-  "title": "Wine 11.23 进程退出兼容",
+  "title": "Wine 11.23 文档切换重绘与进程退出兼容",
   "description": "仅在已核对的企业微信 Wine 11.23-1 私有视图使用配套服务",
   "dependencies": [
     "python3", "wine", "bwrap", "gcc", "make", "flex", "bison", "patch",
@@ -25,7 +25,7 @@
       "target": "/usr/bin/wineserver",
       "sha256_pairs": {
         "1b389a994f03dd5e2779778842ddeb38d4ddbea3a02cd242ba0ddb0cfdf9e981":
-          "7d02e340565872b75980607cac06acaae983e6b78be2da27d0ab10d08ba47075"
+          "e4460ec3cbb2eef7dcc1e8687e9990fc0210a03ecde96cad1bea4e1d952b968b"
       }
     }
   ]

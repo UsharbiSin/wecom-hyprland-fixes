@@ -3,8 +3,8 @@
 [返回首页](../README.md)
 
 - Wine 摄像头源转换、RichEdit 和服务源码补丁保留 LGPL-2.1-or-later。
-  服务补丁采用 Fabien Romano 的 [Wine MR !12645][job] 中的空指针检查，
-  详见[来源和版权声明](../modules/clipboard/riched20/LICENSE.md)。
+  服务补丁采用 Fabien Romano 的 [Wine MR !12645][job] 中的空指针检查和
+  Rémi Bernon 的窗口可见性修复，详见[来源和版权声明][wine-patches]。
   构建输入保留上游版权；完整许可位于 `licenses/`。
 - 文档中文输入桥及其 Wine 私有接口声明采用 LGPL-2.1-or-later，
   私有结构声明取自 Wine 的 `immdev.h` 与 `ntuser.h`，保留版权。
@@ -22,3 +22,4 @@
 功能页面记录具体上游链接、版本和适用哈希。
 
 [job]: https://gitlab.winehq.org/wine/wine/-/merge_requests/12645
+[wine-patches]: ../modules/clipboard/riched20/LICENSE.md
