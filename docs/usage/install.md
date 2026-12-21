@@ -31,7 +31,7 @@ export WECOM_PREFIX="$HOME/.local/share/wecom/prefix"
 | 图片双向粘贴 | [clipboard][clipboard]，Wine 11.18-1 至 11.23-1，按原件与补丁哈希配对 |
 | 摄像头枚举崩溃 | [camera][camera] 核对 Wine 11.17 和 11.20–11.23 的组件组合 |
 | 打开所在文件夹 | [desktop][desktop] 校验三个前缀入口和两份 Wine Explorer 原件 |
-| Wine 11.23 作业关闭时进程异常退出 | [wine-server](../features/wine-11.23.md) |
+| 文档覆盖聊天区、特定作业关闭时进程退出 | [wine-server](../features/wine-11.23.md)，仅 11.23-1 |
 
 `docs-ime` 会核对系统 Wine、前缀 DLL 和企业微信程序，拒绝混用不同版本的组件。
 `xim-reconnect` 校验 libX11。Wine 11.23 下的[重连验证][xim-test]

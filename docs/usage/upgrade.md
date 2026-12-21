@@ -2,6 +2,13 @@
 
 [返回首页](../../README.md) · [使用说明目录](README.md)
 
+## 从 v0.6.0 更新文档切换修复
+
+若在 Arch Wine 11.23-1 上从共享表格切回消息时看到表格闪现，
+按 [Wine 服务升级步骤](../features/wine-11.23.md#安装更新与回退)
+更新 `wine-server`。只更新 `docs`、`docs-ime` 或 `clipboard` 不会更换运行中的服务。
+使用已有私有启动器时，先核对[当前运行环境](runtime-recovery.md)。
+
 ## 从 v0.5.0 升级
 
 1. 记录 `wine --version`、`pacman -Q wine libx11` 和实际启动方式。

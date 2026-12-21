@@ -49,7 +49,7 @@
 | `camera` | 摄像头格式枚举崩溃 | [摄像头修复][camera] |
 | `screencast` | 内置会议读取不到完整 Wayland 桌面 | [屏幕共享][screencast] |
 | `clipboard` | 双向图片粘贴、避免干扰 WPS 富格式 | [图片剪贴板][clipboard] |
-| `wine-server` | Wine 11.23 特定作业关闭时进程异常退出 | [进程兼容][wine23] |
+| `wine-server` | 切回消息后共享文档覆盖聊天区、特定作业关闭时进程异常退出 | [Wine 11.23][wine23] |
 | `copyq` | 企业微信新图片历史缺少缩略图 | [CopyQ 历史预览][copyq] |
 
 `./wecom-fix list` 列出上表 11 个模块。10 个按前缀安装，`copyq` 是用户桌面规则。
