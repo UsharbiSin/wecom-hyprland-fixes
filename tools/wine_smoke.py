@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise Wine's real RichEdit and GTK chooser in a disposable X session."""
+"""Exercise Wine and its desktop integrations in a disposable X session."""
 import argparse
 import hashlib
 import importlib.util
@@ -197,6 +197,21 @@ def jobs():
         print("PASS Wine job", arch, flush=True)
 
 
+def visibility(control):
+    # A stock 11.23-1 service must reproduce the bug, not just fail to run.
+    expected = ("cycles=10 clips=40 overwrites=20" if control else
+                "cycles=10 clips=0 overwrites=0")
+    for arch in ("i686", "x86_64"):
+        probe = build("visibility-" + arch, ROOT / "tests/wine-visibility.c",
+                      ["-lgdi32", "-luser32"], arch, True)
+        result = execute(["wine", probe, "--synthetic-xvfb"],
+                         (1,) if control else (0,))
+        require(result == expected,
+                f"unexpected visibility result for {arch}: {result}")
+        label = "stock" if control else "fixed"
+        print("PASS Wine visibility", label, arch, result, flush=True)
+
+
 def camera():
     exe = build("camera", ROOT / "tests/camera-preview.c",
                 ["-lstrmiids", "-lole32", "-luuid", "-lgdi32", "-luser32"])
@@ -233,6 +248,12 @@ def inner():
         if os.environ.get("WECOM_LAB_PREVIEW") == "1":
             camera()
             return
+        if os.environ.get("WECOM_LAB_VISIBILITY") == "control":
+            visibility(control=True)
+            return
+        if os.environ.get("WECOM_LAB_VISIBILITY") == "only":
+            visibility(control=False)
+            return
         desktop()
         if os.environ.get("WECOM_LAB_DESKTOP_ONLY") == "1":
             return
@@ -244,6 +265,7 @@ def inner():
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         x.wait_for_xvfb(xvfb, 177)
         jobs()
+        visibility(control=False)
         picker()
     finally:
         # All Wine resources are in this one disposable namespace.
@@ -273,13 +295,14 @@ def paired_bindings():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--xvfb", default=shutil.which("Xvfb"))
-    parser.add_argument("--preview-camera", type=Path, metavar="QCAP",
-                        help="only preview /dev/video0 with a built qcap.so")
-    parser.add_argument("--desktop-only", action="store_true",
-                        help="test only the desktop on the unmodified runtime")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--preview-camera", type=Path, metavar="QCAP",
+                      help="only preview /dev/video0 with a built qcap.so")
+    mode.add_argument("--desktop-only", action="store_true",
+                      help="test only the desktop on the unmodified runtime")
+    mode.add_argument("--visibility-only", action="store_true",
+                      help="compare stock and fixed child window painting")
     args = parser.parse_args()
-    if args.preview_camera and args.desktop_only:
-        parser.error("choose one test mode")
     if not args.xvfb:
         parser.error("install Xvfb or specify --xvfb")
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
@@ -301,13 +324,14 @@ def main():
            "--tmpfs", "/mnt", "--ro-bind", str(ROOT / "tools"), "/mnt/tools",
            "--ro-bind", str(ROOT / "modules"), "/mnt/modules",
            "--ro-bind", str(ROOT / "tests"), "/mnt/tests",
-           "--ro-bind", str(Path(args.xvfb).resolve()), "/mnt/Xvfb",
-           *bindings,
-           "--tmpfs", "/home", "--tmpfs", "/run", "--tmpfs", "/tmp",
-           "--dir", "/tmp/.X11-unix", "--dir", "/tmp/lab-run",
-           "--tmpfs", "/var/lib/xkb",
-           "--chdir", "/tmp", "dbus-run-session", "--",
-           "/usr/bin/python3", "-B", "/mnt/tools/wine_smoke.py", "--inner"]
+           "--ro-bind", str(Path(args.xvfb).resolve()), "/mnt/Xvfb"]
+    inner_cmd = [
+        "--tmpfs", "/home", "--tmpfs", "/run", "--tmpfs", "/tmp",
+        "--dir", "/tmp/.X11-unix", "--dir", "/tmp/lab-run",
+        "--tmpfs", "/var/lib/xkb",
+        "--chdir", "/tmp", "dbus-run-session", "--",
+        "/usr/bin/python3", "-B", "/mnt/tools/wine_smoke.py", "--inner",
+    ]
     if args.desktop_only:
         env["WECOM_LAB_DESKTOP_ONLY"] = "1"
     if args.preview_camera:
@@ -317,13 +341,19 @@ def main():
         check.verify_profile(cam.parent, check.fingerprints())
         device = "/dev/video0"
         require(Path(device).is_char_device(), "no local camera")
-        index = cmd.index("--chdir")
-        cmd[index:index] = [
+        bindings += [
             "--dev-bind", device, device, "--ro-bind", str(cam),
             "/usr/lib/wine/x86_64-unix/qcap.so",
         ]
         env["WECOM_LAB_PREVIEW"] = "1"
-    return subprocess.run(cmd, env=env, timeout=300).returncode
+    elif not args.desktop_only:
+        # Never share a prefix or an already-running server across the pair.
+        control = dict(env, WECOM_LAB_VISIBILITY="control")
+        subprocess.run(cmd + inner_cmd, env=control, check=True, timeout=180)
+        if args.visibility_only:
+            env["WECOM_LAB_VISIBILITY"] = "only"
+    return subprocess.run(cmd + bindings + inner_cmd, env=env,
+                          timeout=300).returncode
 
 
 if __name__ == "__main__":
